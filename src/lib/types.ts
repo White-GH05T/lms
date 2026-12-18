@@ -34,6 +34,11 @@ export interface Class {
   student_ids: string[]
 }
 
+export interface MeetLink {
+  class_id: string
+  url: string
+}
+
 export interface Question {
   prompt: string
   /** Leave out for a question the child types the answer to. */
@@ -109,6 +114,8 @@ export interface Data {
   me: string | null
   teachers: Teacher[]
   classes: Class[]
+  /** Where each class meets online. Classes without a link are left out. */
+  meetLinks: MeetLink[]
   students: Student[]
   tasks: Task[]
   results: Result[]
@@ -151,6 +158,8 @@ export interface Api {
   saveClass(c: Class): Promise<void>
   /** Also deletes the class's tasks, and the work and photos handed in for them. */
   removeClass(classId: string): Promise<void>
+  /** Null removes the link. */
+  setMeetLink(classId: string, url: string | null): Promise<void>
   /** False when nobody can sign in with that email yet. */
   addTeacher(name: string, email: string): Promise<boolean>
   removeTeacher(userId: string): Promise<void>

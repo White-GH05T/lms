@@ -18,7 +18,7 @@ To use your own name, change `src/config.ts` and the `<title>` in `index.html`.
 The demo is replaced by real sign-ins as soon as both keys below are set.
 
 1. Create a project at supabase.com. Pick the region nearest your students.
-2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments), `supabase/teachers.sql` (classes, and a separate view for each teacher) and `supabase/contacts.sql` (parents' WhatsApp numbers), in that order.
+2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments), `supabase/teachers.sql` (classes, and a separate view for each teacher), `supabase/contacts.sql` (parents' WhatsApp numbers) and `supabase/meet_links.sql` (online classes), in that order.
 3. In the **Authentication** settings, turn off new user sign-ups and leave email confirmation on. Only people you add can then get in.
 4. In **Authentication > Users**, add yourself with an email and password, and mark the email as confirmed. Copy your user ID.
 5. In **SQL Editor**, make yourself the owner:
@@ -29,6 +29,8 @@ The demo is replaced by real sign-ins as soon as both keys below are set.
 For each teacher: add them in **Authentication > Users** the same way, then add them on the app's **Classes and teachers** page with the same email and give them a class. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can add teachers, classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
 
 For each family: add the parent in **Authentication > Users** the same way, then add their child on the app's **Students** page using the same email. The email is what links them, so check the spelling.
+
+For online classes: create a Google Meet link for each class and save it under **Online classes** on the **Overview** page. Students in that class then see a **Join class** button. If a link gets out, make a new one and replace it.
 
 ## Put it online
 

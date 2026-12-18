@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Api, Class, Contact, Fee, FeeRate, Payment, Result, Student, Task, Teacher } from './types'
+import type { Api, Class, Contact, Fee, FeeRate, MeetLink, Payment, Result, Student, Task, Teacher } from './types'
 
 const PAGE = 1000 // Supabase returns at most this many rows per request.
 
@@ -40,9 +40,10 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async load() {
       const { data: auth } = await db.auth.getSession()
-      const [teachers, classes, places, students, tasks, results, contacts, rates, fees, payments] = await Promise.all([
+      const [teachers, classes, meetLinks, places, students, tasks, results, contacts, rates, fees, payments] = await Promise.all([
         all<Teacher>('teachers', 'user_id'),
         all<Omit<Class, 'student_ids'>>('classes'),
+        all<MeetLink>('meet_links', 'class_id'),
         all<{ class_id: string; student_id: string }>('class_students', 'class_id', 'student_id'),
         all<Student>('students'),
         all<Task>('tasks'),
@@ -54,7 +55,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       ])
       return {
         me: auth.session?.user.id ?? null,
-        teachers, students, tasks, results, contacts,
+        teachers, meetLinks, students, tasks, results, contacts,
         classes: classes.map((c) => ({ ...c, student_ids: places.filter((p) => p.class_id === c.id).map((p) => p.student_id) })),
         money: { rates, fees, payments },
       }
@@ -159,6 +160,12 @@ export function createSupabaseApi(url: string, key: string): Api {
         const { error } = await db.from('class_students').delete().eq('class_id', c.id).in('student_id', left)
         if (error) throw error
       }
+    },
+    async setMeetLink(class_id, url) {
+      const { error } = url
+        ? await db.from('meet_links').upsert({ class_id, url })
+        : await db.from('meet_links').delete().eq('class_id', class_id)
+      if (error) throw error
     },
     async addTeacher(name, email) {
       const { data, error } = await db.rpc('add_teacher', { p_name: name, p_email: email })

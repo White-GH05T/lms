@@ -1,6 +1,6 @@
 import { addDays } from './dates'
 import { dueDay, moveMonth, thisMonth } from './fees'
-import type { Class, Contact, Data, FeeData, Result, Student, Task, Teacher } from './types'
+import type { Class, Contact, Data, FeeData, MeetLink, Result, Student, Task, Teacher } from './types'
 
 // Everything here is made up.
 
@@ -21,6 +21,9 @@ const classes: Class[] = [
   { id: 'english2', name: 'English, grade 2', teacher_id: DEMO_TEACHER, student_ids: ['maya', 'amina', 'leo'] },
   { id: 'english4', name: 'English, grade 4', teacher_id: DEMO_TEACHER, student_ids: ['daniel', 'sara'] },
 ]
+
+// A stand-in, not a real meeting.
+const meetLinks: MeetLink[] = ['maths2', 'english2', 'english4'].map((class_id) => ({ class_id, url: 'https://meet.google.com/xxx-xxxx-xxx' }))
 
 const students: Student[] = [
   { id: 'maya', first_name: 'Maya', grade: 2, avatar: '🐢', pin: '1234' },
@@ -163,7 +166,7 @@ const money: FeeData = {
   ],
 }
 
-export const seed = (): Data => structuredClone({ me: null, teachers, classes, students, tasks, results, contacts, money })
+export const seed = (): Data => structuredClone({ me: null, teachers, classes, meetLinks, students, tasks, results, contacts, money })
 
 const sheet = (body: string) =>
   'data:image/svg+xml,' + encodeURIComponent(

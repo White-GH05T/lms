@@ -192,6 +192,9 @@ h2.big-text { font-weight: 700; }
 .option.faded { border-color: var(--line); color: var(--ink-soft); }
 .typed { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
 .typed label { display: grid; gap: 4px; }
+.online ul { display: flex; flex-wrap: wrap; gap: 12px; }
+.online .button { min-height: 60px; font-size: 1.15rem; }
+
 .typed input { width: 200px; height: 64px; border: 3px solid var(--ink); border-radius: 8px; padding: 0 14px; background: var(--paper); font-size: 1.7rem; font-weight: 700; }
 .reply { padding: 12px 16px; background: #fff3cf; border-left: 6px solid var(--pencil); font-size: 1.15rem; }
 .reply.yes { background: #dff3e7; border-color: var(--science); }
@@ -220,6 +223,9 @@ h2.big-text { font-weight: 700; }
 .rows div > span { color: var(--ink-soft); }
 .rows .late { color: var(--english); font-weight: 700; }
 .rows li > span:not(.stamp) { text-align: right; }
+.actions { display: flex; align-items: center; gap: 18px; margin-left: auto; white-space: nowrap; }
+.rows li:has(.actions) { flex-wrap: wrap; gap: 4px 16px; }
+.rows li:has(.actions) > div { flex: 1 1 220px; overflow-wrap: anywhere; }
 .bars { display: grid; gap: 12px; }
 .bars li { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 2px 12px; align-items: center; }
 .bars li > span:first-child { grid-column: 1 / -1; }

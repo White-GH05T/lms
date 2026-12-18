@@ -1,5 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { KindIcon, Stamp } from '../components'
+import { byName, classesOf } from '../lib/classes'
 import { dayName, isLate } from '../lib/dates'
 import { finished, resultFor, starsFor, toDo } from '../lib/progress'
 import { useStore } from '../lib/store'
@@ -15,6 +16,11 @@ export function Today() {
   const todo = toDo(data, student)
   const done = finished(data, student)
   const stars = done.reduce((sum, f) => sum + starsFor(f.task, f.result), 0)
+
+  const online = byName(classesOf(data, student)).flatMap((c) => {
+    const url = data.meetLinks.find((l) => l.class_id === c.id)?.url
+    return url ? [{ ...c, url }] : []
+  })
 
   const when = (task: Task) => {
     if (resultFor(data, student, task)?.status === 'redo') return 'Your teacher left you a note'
@@ -33,6 +39,18 @@ export function Today() {
         </div>
         <p className="star-count"><span aria-hidden="true">★</span> {stars} {stars === 1 ? 'star' : 'stars'}</p>
       </header>
+
+      {online.length > 0 && (
+        <section className="online">
+          <h2>Online classes</h2>
+          <ul>
+            {online.map((c) => (
+              <li key={c.id}><a className="button" href={c.url} target="_blank" rel="noreferrer">Join class: {c.name}</a></li>
+            ))}
+          </ul>
+          <p className="quiet">This opens Google Meet. Type your name, then wait for your teacher to let you in.</p>
+        </section>
+      )}
 
       <div className="shelf">
         {todo.map((t) => (

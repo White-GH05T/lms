@@ -5,10 +5,11 @@ import { PHONE_HOME } from '../config'
 import { api } from '../lib/api'
 import { byName, classesOf, classFor, classLabel, forTeacher } from '../lib/classes'
 import { dayName } from '../lib/dates'
+import { readMeet } from '../lib/meet'
 import { readPhone, showPhone } from '../lib/phone'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { OnlyTeacher, useStore } from '../lib/store'
-import { subjectClass, type Data, type Mark, type Result, type Student, type Task } from '../lib/types'
+import { subjectClass, type Class, type Data, type Mark, type Result, type Student, type Task } from '../lib/types'
 import { useSave } from '../lib/useSave'
 import { billFor, money, totalLeft } from '../lib/fees'
 import { Classes } from './Classes'
@@ -95,6 +96,7 @@ function Overview() {
       {lateFees.length > 0 && (
         <p className="late-fees"><strong>{money(totalLeft(lateFees))}</strong> in fees is late. <Link to="fees">See fees</Link></p>
       )}
+      <OnlineClasses />
       <h2>Students who may need help</h2>
       {needHelp.length === 0 ? <p>Nobody is behind right now.</p> : (
         <div className="scroll">
@@ -115,6 +117,59 @@ function Overview() {
       )}
       <p className="quiet">A topic is listed when quiz scores are under 60%.</p>
     </>
+  )
+}
+
+function OnlineClasses() {
+  const { data } = useStore()
+  const [editing, setEditing] = useState<Class | null>(null)
+  if (data.classes.length === 0) return null
+  return (
+    <section>
+      <h2>Online classes</h2>
+      <ul className="rows">
+        {byName(data.classes).map((c) => {
+          const url = data.meetLinks.find((l) => l.class_id === c.id)?.url
+          return (
+            <li key={c.id}>
+              <div><strong>{classLabel(data, c)}</strong><span>{url ? url.replace('https://', '') : 'No Google Meet link yet'}</span></div>
+              <span className="actions">
+                <button className="link" aria-label={`${url ? 'Change' : 'Add'} Google Meet link for ${c.name}`} onClick={() => setEditing(c)}>{url ? 'Change link' : 'Add link'}</button>
+                {url && <a className="button" href={url} target="_blank" rel="noreferrer" aria-label={`Start class: ${c.name}`}>Start class</a>}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {editing && <MeetLinkForm key={editing.id} c={editing} onClose={() => setEditing(null)} />}
+    </section>
+  )
+}
+
+function MeetLinkForm({ c, onClose }: { c: Class; onClose: () => void }) {
+  const { data } = useStore()
+  const { busy, problem, setProblem, save } = useSave()
+  const old = data.meetLinks.find((l) => l.class_id === c.id)?.url
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const typed = String(new FormData(e.currentTarget).get('link')).trim()
+    const url = typed ? readMeet(typed) : null
+    if (typed && !url) return setProblem('That is not a Google Meet link. It should look like meet.google.com/abc-defg-hij.')
+    if (await save(() => api.setMeetLink(c.id, url))) onClose()
+  }
+  return (
+    <form className="sheet form" onSubmit={submit} ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>
+      <h2>Google Meet link for {c.name}</h2>
+      <p>Open <a href="https://meet.google.com" target="_blank" rel="noreferrer">meet.google.com</a>, choose New meeting, then Create a meeting for later. Paste the link here. Use a different link for each class.</p>
+      <label>Google Meet link<input name="link" autoComplete="off" autoFocus defaultValue={old} placeholder="meet.google.com/abc-defg-hij" /></label>
+      {old && <p className="quiet">To remove the link, clear the box and save.</p>}
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      <div className="turn">
+        <button type="button" className="button light" onClick={onClose}>Cancel</button>
+        <button className="button" disabled={busy}>Save link</button>
+      </div>
+    </form>
   )
 }
 

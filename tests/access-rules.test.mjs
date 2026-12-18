@@ -59,6 +59,7 @@ before(async () => {
   `)
   await run('teachers.sql')
   await run('contacts.sql')
+  await run('meet_links.sql')
   // A second teacher, Priya, has one class with Sara in it. Sara is also in the owner's Grade 2 class.
   await db.exec(`
     insert into auth.users values ('${PRIYA}', 'priya@example.com', now()), ('${NEW_TEACHER}', 'New@example.com', now());
@@ -70,6 +71,7 @@ before(async () => {
     insert into results (task_id, student_id, status) values ('${ENGLISH_HW}', '${SARA}', 'submitted');
     insert into storage.objects values ('homework', '${SARA}/${ENGLISH_HW}.jpg');
     insert into contacts values ('${SARA}', '919876543210');
+    insert into meet_links select id, 'https://meet.google.com/aaa-aaaa-aaa' from classes where id = '${ENGLISH}' or name = 'Grade 2';
   `)
 })
 
@@ -94,7 +96,7 @@ const handIn = (task, student, extra = {}) => {
 }
 
 test('visitors who are not signed in get nothing', async () => {
-  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students', 'contacts'])
+  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students', 'contacts', 'meet_links'])
     await refused(null, `select * from ${t}`, { role: 'anon' })
   await refused(null, `select add_teacher('X', 'a@example.com')`, { role: 'anon' })
   assert.equal((await as(null, 'select * from storage.objects', { role: 'anon' })).rows.length, 0)
@@ -229,6 +231,27 @@ test('only an owner sees or changes WhatsApp numbers', async () => {
   assert.equal(left.length, 0)
 })
 
+test('a class link is seen by its families and changed only by its teacher or an owner', async () => {
+  const seen = async (uid) => (await rows(uid, 'select name from meet_links join classes on id = class_id order by 1')).map((r) => r.name)
+  assert.deepEqual(await seen(TEACHER), ['English', 'Grade 2'])
+  assert.deepEqual(await seen(PRIYA), ['English'])
+  assert.deepEqual(await seen(PARENT_A), ['Grade 2'])
+  assert.deepEqual(await seen(PARENT_B), ['English', 'Grade 2'])
+  const link = (code) => `https://meet.google.com/${code}`
+  const [{ id: grade4 }] = await rows(TEACHER, `select id from classes where name = 'Grade 4'`)
+  const add = (classId, url) => `insert into meet_links values ('${classId}', '${url}') on conflict (class_id) do update set url = excluded.url`
+  assert.equal((await as(PRIYA, add(ENGLISH, link('bbb-bbbb-bbb')))).affectedRows, 1)
+  assert.equal((await as(PRIYA, 'delete from meet_links')).affectedRows, 1)
+  await refused(PRIYA, add(grade4, link('bbb-bbbb-bbb')))
+  for (const uid of [PARENT_A, PARENT_B]) {
+    await refused(uid, add(grade4, link('bbb-bbbb-bbb')))
+    assert.equal((await as(uid, `update meet_links set url = '${link('bbb-bbbb-bbb')}'`)).affectedRows, 0)
+    assert.equal((await as(uid, 'delete from meet_links')).affectedRows, 0)
+  }
+  for (const bad of ['https://example.com/aaa-aaaa-aaa', 'http://meet.google.com/aaa-aaaa-aaa', 'javascript:alert(1)', link('new')])
+    await assert.rejects(as(TEACHER, add(ENGLISH, bad)), /check/)
+})
+
 test('a teacher sets and marks work for their own classes only', async () => {
   const add = (classId) => `insert into tasks (kind, class_id, subject, topic, title, due_on, content) values ('quiz', '${classId}', 'English', 't', 't', current_date, '{}')`
   const [{ id: grade2 }] = await rows(TEACHER, `select id from classes where name = 'Grade 2'`)
@@ -290,7 +313,7 @@ test('the owner deletes a student, a task or a class with everything that belong
 test('a second owner sees everything, and neither owner can be removed from the app', async () => {
   await db.exec(`update teachers set is_owner = true where user_id = '${PRIYA}'`)
   try {
-    for (const t of ['students', 'classes', 'tasks', 'results', 'fees', 'payments', 'guardians', 'contacts', 'teachers'])
+    for (const t of ['students', 'classes', 'tasks', 'results', 'fees', 'payments', 'guardians', 'contacts', 'meet_links', 'teachers'])
       assert.deepEqual((await rows(PRIYA, `select * from ${t}`)).length, (await rows(TEACHER, `select * from ${t}`)).length, t)
     assert.equal((await rows(PRIYA, 'select * from students')).length, 3)
     assert.equal((await as(PRIYA, `delete from teachers where user_id = '${TEACHER}'`)).affectedRows, 0)

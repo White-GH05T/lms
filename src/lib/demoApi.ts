@@ -3,7 +3,7 @@ import { DEMO_FAMILY, DEMO_TEACHER, samplePhotos, seed } from './demoData'
 import type { Api, Data, Role } from './types'
 
 // Change the number when the shape of the data changes, so old saved demos are left behind.
-const KEY = 'tuition-demo-3'
+const KEY = 'tuition-demo-4'
 type Saved = Data & { photos: Record<string, string> }
 
 function read(): Saved {
@@ -55,6 +55,7 @@ export const demoApi: Api = {
       teachers: [],
       contacts: [],
       classes,
+      meetLinks: data.meetLinks.filter((l) => classes.some((c) => c.id === l.class_id)),
       students: students.filter((s) => DEMO_FAMILY.includes(s.id)),
       tasks: tasks.filter((t) => classes.some((c) => c.id === t.class_id)),
       results: results.filter((r) => DEMO_FAMILY.includes(r.student_id)),
@@ -111,10 +112,16 @@ export const demoApi: Api = {
     change((d) => {
       const tasks = d.tasks.filter((t) => t.class_id === id).map((t) => t.id)
       d.classes = d.classes.filter((c) => c.id !== id)
+      d.meetLinks = d.meetLinks.filter((l) => l.class_id !== id)
       d.tasks = d.tasks.filter((t) => t.class_id !== id)
       d.results = d.results.filter((r) => !tasks.includes(r.task_id))
     }),
   saveClass: async (c) => change((d) => { d.classes = [...d.classes.filter((x) => x.id !== c.id), c] }),
+  setMeetLink: async (class_id, url) =>
+    change((d) => {
+      d.meetLinks = d.meetLinks.filter((l) => l.class_id !== class_id)
+      if (url) d.meetLinks.push({ class_id, url })
+    }),
   addTeacher: async (name) => {
     change((d) => d.teachers.push({ user_id: crypto.randomUUID(), name, is_owner: false }))
     return true
