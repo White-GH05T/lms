@@ -4,8 +4,8 @@
 -- Who can do what from now on:
 --   Owner    everything: teachers, classes, students, fees and all work.
 --            There can be more than one.
---   Teacher  sees the students in their own classes, and sets and checks work
---            for those classes. Nothing from other teachers, no fees and no
+--   Teacher  sees the students in their own classes, and sets, checks and
+--            deletes work for those classes. Nothing from other teachers, no fees and no
 --            parent emails.
 --   Parent   as before, for their own children only
 --
@@ -202,9 +202,13 @@ create policy "owner manages payments" on public.payments
   for all to authenticated
   using ((select private.is_owner())) with check ((select private.is_owner()));
 
-create policy "owner deletes homework photos" on storage.objects
+-- A teacher who deletes one of their own tasks also deletes the photos handed in for it.
+create policy "owner or own teacher deletes homework photos" on storage.objects
   for delete to authenticated
-  using (bucket_id = 'homework' and (select private.is_owner()));
+  using (bucket_id = 'homework' and (
+    (select private.is_owner())
+    or split_part(name, '/', 2) in (select t::text || '.jpg' from private.my_class_tasks() t)
+  ));
 
 -- Lets the owner turn an existing sign-in into a teacher. It returns false when
 -- no confirmed sign-in uses that email.

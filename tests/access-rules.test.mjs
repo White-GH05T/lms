@@ -228,6 +228,14 @@ test('work can be set for every subject the app offers, and no others', async ()
   await assert.rejects(as(PRIYA, add('Cooking')), /check/)
 })
 
+test('a teacher deletes their own tasks with the photos for them, and no others', async () => {
+  assert.equal((await as(PRIYA, 'delete from storage.objects')).affectedRows, 1)
+  assert.equal((await as(PRIYA, `delete from storage.objects where name = '${SARA}/${HW2}.jpg'`)).affectedRows, 0)
+  assert.equal((await as(PRIYA, 'delete from tasks')).affectedRows, 1)
+  assert.equal((await as(PARENT_B, 'delete from storage.objects')).affectedRows, 0)
+  assert.equal((await as(PARENT_B, 'delete from tasks')).affectedRows, 0)
+})
+
 test('a teacher cannot change teachers, classes or students, or become the owner', async () => {
   await refused(PRIYA, `insert into classes (name, teacher_id) values ('Mine', '${PRIYA}')`)
   await refused(PRIYA, `insert into class_students values ('${ENGLISH}', '${MAYA}')`)
