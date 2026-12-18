@@ -19,7 +19,7 @@ before(async () => {
     create schema auth; create schema storage;
     grant usage on schema auth, storage, public to anon, authenticated;
     create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz,
-      created_at timestamptz default now());
+      created_at timestamptz default now(), raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     create table storage.buckets (id text primary key, name text, public boolean,
@@ -73,6 +73,7 @@ before(async () => {
     insert into contacts values ('${SARA}', '919876543210');
     insert into meet_links select id, 'https://meet.google.com/aaa-aaaa-aaa' from classes where id = '${ENGLISH}' or name = 'Grade 2';
   `)
+  await run('registration.sql')
 })
 
 // Runs one statement as a signed-in user, then undoes it unless keep is set.
@@ -96,9 +97,10 @@ const handIn = (task, student, extra = {}) => {
 }
 
 test('visitors who are not signed in get nothing', async () => {
-  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students', 'contacts', 'meet_links'])
+  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students', 'contacts', 'meet_links', 'accounts'])
     await refused(null, `select * from ${t}`, { role: 'anon' })
-  await refused(null, `select add_teacher('X', 'a@example.com')`, { role: 'anon' })
+  for (const call of [`approve_account('${PARENT_A}', true, '{}', null, '{}')`, `stop_account('${PARENT_A}')`, `delete_account('${PARENT_A}')`])
+    await refused(null, `select ${call}`, { role: 'anon' })
   assert.equal((await as(null, 'select * from storage.objects', { role: 'anon' })).rows.length, 0)
 })
 
@@ -110,7 +112,7 @@ test('a parent sees only their own children and those results', async () => {
   assert.equal((await rows(PARENT_A, 'select * from guardians')).length, 0)
 })
 
-test('an unconfirmed email gives no access', async () => {
+test('an email that was never confirmed gives no access', async () => {
   assert.equal((await rows(UNCONFIRMED, 'select * from students')).length, 0)
 })
 
@@ -150,7 +152,6 @@ test('work can be handed in again until the teacher checks it', async () => {
 test('a parent cannot change students, tasks or become a teacher', async () => {
   await refused(PARENT_A, `insert into teachers (user_id) values ('${PARENT_A}')`)
   await refused(PARENT_A, `insert into class_students values ('${ENGLISH}', '${MAYA}')`)
-  await assert.rejects(as(PARENT_A, `select add_teacher('A', 'a@example.com')`), /Only the owner/)
   await refused(PARENT_A, `insert into guardians values ('${SARA}', 'a@example.com')`)
   await refused(PARENT_A, `insert into tasks (kind, grade, subject, topic, title, due_on, content) values ('quiz', 2, 'Maths', 't', 't', current_date, '{}')`)
   assert.equal((await as(PARENT_A, `update students set first_name = 'X'`)).affectedRows, 0)
@@ -284,7 +285,6 @@ test('a teacher cannot change teachers, classes or students, or become the owner
   await refused(PRIYA, `insert into class_students values ('${ENGLISH}', '${MAYA}')`)
   await refused(PRIYA, `insert into students (first_name, grade, avatar, pin) values ('X', 2, 'x', '1234')`)
   await refused(PRIYA, 'update teachers set is_owner = true')
-  await assert.rejects(as(PRIYA, `select add_teacher('X', 'new@example.com')`), /Only the owner/)
   for (const change of [`update classes set teacher_id = '${PRIYA}'`, `update students set pin = '0000'`, 'delete from classes', 'delete from class_students', 'delete from students', 'delete from teachers'])
     assert.equal((await as(PRIYA, change)).affectedRows, 0, change)
 })
@@ -323,12 +323,99 @@ test('a second owner sees everything, and neither owner can be removed from the 
   }
 })
 
+const approve = (user, { teacher = false, students = [], add = null, classes = [] } = {}) =>
+  `select approve_account('${user}', ${teacher}, '{${students}}', ${add ? `'${JSON.stringify(add)}'` : 'null'}, '{${classes}}')`
+const KAVIN = { first_name: 'Kavin', grade: 3, avatar: 'x', pin: '2468' }
+const statusOf = async (user) => (await db.query(`select status from accounts where user_id = '${user}'`)).rows[0]?.status
+
+// Registers someone, runs the checks as if it were committed, then removes them again.
+async function registered(n, email, details, check) {
+  const user = id(n)
+  await db.query('insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ($1, $2, now(), $3)', [user, email, details])
+  try { await check(user) } finally {
+    await db.exec(`delete from teachers where user_id = '${user}'; delete from auth.users where id = '${user}'; delete from students where first_name = 'Kavin';
+      delete from guardians where email = lower('${email}') and email not in ('a@example.com', 'b@example.com')`)
+  }
+}
+
+test('people who could sign in before registration opened are still approved', async () => {
+  for (const user of [TEACHER, PRIYA, PARENT_A, PARENT_B]) assert.equal(await statusOf(user), 'approved')
+  assert.equal(await statusOf(UNCONFIRMED), 'waiting')
+})
+
+test('a new account sees nothing, even with an email that is linked to a child', async () => {
+  await db.exec(`insert into guardians values ('${MAYA}', 'mum@example.com')`)
+  await registered(51, 'Mum@example.com', { wants: 'teacher', status: 'approved', is_owner: true, name: 'M' }, async (user) => {
+    for (const t of ['students', 'tasks', 'results', 'classes', 'fees', 'payments', 'contacts', 'meet_links', 'guardians', 'teachers', 'storage.objects'])
+      assert.equal((await rows(user, `select * from ${t}`)).length, 0, t)
+    assert.deepEqual((await rows(user, 'select email, status, wants from accounts')), [{ email: 'mum@example.com', status: 'waiting', wants: 'teacher' }])
+    await refused(user, handIn(QUIZ2, MAYA, { score: 1, total: 2 }))
+    await refused(user, `insert into storage.objects values ('homework', '${MAYA}/${HW2}.jpg')`)
+    await as(TEACHER, approve(user, { students: [MAYA] }), { keep: true })
+    assert.deepEqual((await rows(user, 'select first_name from students')), [{ first_name: 'Maya' }])
+  })
+})
+
+test('nobody can approve themselves or change accounts, and only owners can', async () => {
+  await registered(52, 'x@example.com', {}, async (user) => {
+    for (const who of [user, PARENT_A, PRIYA]) {
+      await assert.rejects(as(who, approve(user, { students: [MAYA] })), /Only an owner/)
+      await assert.rejects(as(who, approve(user, { teacher: true })), /Only an owner/)
+      await assert.rejects(as(who, `select stop_account('${PARENT_B}')`), /Only an owner/)
+      await assert.rejects(as(who, `select delete_account('${user}')`), /Only an owner/)
+      await refused(who, `update accounts set status = 'approved'`)
+      await refused(who, `insert into accounts (user_id, email) values ('${user}', 'a@example.com')`)
+      await refused(who, 'delete from accounts')
+      assert.equal((await rows(who, 'select * from accounts')).length, 1, 'their own row only')
+    }
+  })
+})
+
+test('changing the sign-in email does not open another family', async () => {
+  await registered(53, 'y@example.com', {}, async (user) => {
+    await as(TEACHER, approve(user, { students: [DANIEL] }), { keep: true })
+    await db.exec(`update auth.users set email = 'b@example.com' where id = '${user}'`)
+    assert.deepEqual((await rows(user, 'select first_name from students')), [{ first_name: 'Daniel' }])
+  })
+})
+
+test('approving can add the child, with classes and the WhatsApp number, once', async () => {
+  await registered(54, 'k@example.com', { name: ' Deepa ', child_name: 'Kavin', grade: 3, pin: '2468', whatsapp: '919000000001' }, async (user) => {
+    const { rows: [a] } = await db.query(`select name, child_name, grade, pin, whatsapp from accounts where user_id = '${user}'`)
+    assert.deepEqual(a, { name: 'Deepa', child_name: 'Kavin', grade: 3, pin: '2468', whatsapp: '919000000001' })
+    await assert.rejects(as(TEACHER, approve(user)), /at least one child/)
+    const sql = approve(user, { add: KAVIN, classes: [ENGLISH] })
+    await as(TEACHER, sql, { keep: true })
+    await assert.rejects(as(TEACHER, sql), /already approved/)
+    assert.deepEqual((await rows(user, 'select first_name, pin from students')), [{ first_name: 'Kavin', pin: '2468' }])
+    assert.deepEqual((await rows(user, 'select id from classes')), [{ id: ENGLISH }])
+    assert.equal((await rows(TEACHER, `select * from contacts where whatsapp = '919000000001'`)).length, 1)
+    // The owner corrects the child, stops the account and then deletes it.
+    await as(TEACHER, approve(user, { students: [MAYA] }), { keep: true })
+    assert.deepEqual((await rows(user, 'select first_name from students')), [{ first_name: 'Maya' }])
+    await assert.rejects(as(TEACHER, `select delete_account('${user}')`), /Stop this account/)
+    await as(TEACHER, `select stop_account('${user}')`, { keep: true })
+    assert.equal((await rows(user, 'select * from students')).length, 0)
+    await as(TEACHER, `select delete_account('${user}')`, { keep: true })
+    assert.equal(await statusOf(user), undefined)
+    assert.equal((await db.query(`select 1 from students where first_name in ('Kavin', 'Maya')`)).rows.length, 2)
+  })
+})
+
+test('details that do not fit never stop someone from registering', async () => {
+  await registered(55, 'z@example.com', { wants: 'owner', name: 'n'.repeat(500), child_name: ' ', grade: '99', pin: 'abcd', whatsapp: 'call me' }, async (user) => {
+    const { rows: [a] } = await db.query(`select wants, length(name) as n, child_name, grade, pin, whatsapp from accounts where user_id = '${user}'`)
+    assert.deepEqual(a, { wants: 'family', n: 60, child_name: null, grade: null, pin: null, whatsapp: null })
+  })
+  await registered(56, 'w@example.com', null, async (user) => assert.equal(await statusOf(user), 'waiting'))
+})
+
 test('the owner adds and removes teachers, who then lose all access', async () => {
-  const add = (email) => `select add_teacher('New', '${email}') as ok`
-  assert.equal((await rows(TEACHER, add('nobody@example.com')))[0].ok, false)
-  assert.equal((await rows(TEACHER, add('c@example.com')))[0].ok, false)
-  assert.equal((await as(TEACHER, add(' new@example.com '), { keep: true })).rows[0].ok, true)
+  await as(TEACHER, approve(NEW_TEACHER, { teacher: true }), { keep: true })
+  assert.equal((await rows(NEW_TEACHER, 'select * from teachers')).length, 1)
   assert.equal((await rows(NEW_TEACHER, 'select * from students')).length, 0)
+  await assert.rejects(as(TEACHER, `select stop_account('${PRIYA}')`), /Remove this teacher/)
+  await assert.rejects(as(TEACHER, `select delete_account('${TEACHER}')`), /Stop this account/)
   await assert.rejects(as(TEACHER, `delete from teachers where user_id = '${PRIYA}'`), /foreign key/)
   assert.equal((await as(TEACHER, `delete from teachers where user_id = '${TEACHER}'`)).affectedRows, 0)
   assert.equal((await as(TEACHER, `delete from teachers where user_id = '${NEW_TEACHER}'`, { keep: true })).affectedRows, 1)

@@ -77,7 +77,27 @@ export interface Result {
   submitted_at: string
 }
 
-export type Role = 'family' | 'teacher' | 'owner'
+/** Waiting and stopped accounts can sign in but see nothing. */
+export type Role = 'family' | 'teacher' | 'owner' | 'waiting' | 'stopped'
+
+/** What someone typed when they registered. Nobody has checked it. */
+export interface Registration {
+  wants: 'family' | 'teacher'
+  name: string
+  child_name: string | null
+  grade: number | null
+  pin: string | null
+  whatsapp: string | null
+}
+
+export interface Account extends Registration {
+  user_id: string
+  email: string
+  status: 'waiting' | 'approved' | 'stopped'
+  created_at: string
+  /** The children this account is linked to. */
+  student_ids: string[]
+}
 
 export interface FeeRate {
   student_id: string
@@ -121,6 +141,8 @@ export interface Data {
   results: Result[]
   /** Empty for everyone who is not an owner. */
   contacts: Contact[]
+  /** Everyone who can sign in. Only owners use this. */
+  accounts: Account[]
   /** Empty for teachers who are not the owner. */
   money: FeeData
 }
@@ -143,6 +165,13 @@ export interface Api {
   role(): Promise<Role | null>
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
+  /** False when they must first open a link in their email. */
+  register(email: string, password: string, details: Registration): Promise<boolean>
+  /** Approves an account, or changes which children an approved one sees. */
+  approve(userId: string, asTeacher: boolean, studentIds: string[], added: { student: Omit<Student, 'id'>; classIds: string[] } | null): Promise<void>
+  stopAccount(userId: string): Promise<void>
+  /** Deletes the sign-in. Students and their work stay. */
+  removeAccount(userId: string): Promise<void>
   load(): Promise<Data>
   handIn(work: HandIn): Promise<void>
   photoUrl(result: Result): Promise<string | null>
@@ -160,8 +189,6 @@ export interface Api {
   removeClass(classId: string): Promise<void>
   /** Null removes the link. */
   setMeetLink(classId: string, url: string | null): Promise<void>
-  /** False when nobody can sign in with that email yet. */
-  addTeacher(name: string, email: string): Promise<boolean>
   removeTeacher(userId: string): Promise<void>
   setRates(rates: FeeRate[]): Promise<void>
   addFees(fees: Omit<Fee, 'id'>[]): Promise<void>

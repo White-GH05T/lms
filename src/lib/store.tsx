@@ -11,7 +11,7 @@ interface Store {
   refresh: () => Promise<void>
 }
 const EMPTY: Data = {
-  me: null, teachers: [], classes: [], meetLinks: [], students: [], tasks: [], results: [], contacts: [], money: { rates: [], fees: [], payments: [] },
+  me: null, teachers: [], classes: [], meetLinks: [], students: [], tasks: [], results: [], contacts: [], accounts: [], money: { rates: [], fees: [], payments: [] },
 }
 const Context = createContext<Store | null>(null)
 
@@ -21,7 +21,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const role = await api.role()
-    const data = role ? await api.load() : EMPTY
+    const data = role && role !== 'waiting' && role !== 'stopped' ? await api.load() : EMPTY
     setState({ role, data })
     setFailed(false)
   }, [])

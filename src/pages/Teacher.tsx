@@ -6,16 +6,18 @@ import { api } from '../lib/api'
 import { byName, classesOf, classFor, classLabel, forTeacher } from '../lib/classes'
 import { dayName } from '../lib/dates'
 import { readMeet } from '../lib/meet'
-import { readPhone, showPhone } from '../lib/phone'
+import { BAD_NUMBER, readPhone, showPhone } from '../lib/phone'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { OnlyTeacher, useStore } from '../lib/store'
 import { subjectClass, type Class, type Data, type Mark, type Result, type Student, type Task } from '../lib/types'
 import { useSave } from '../lib/useSave'
 import { billFor, money, totalLeft } from '../lib/fees'
+import { Accounts } from './Accounts'
 import { Classes } from './Classes'
 import { ConfirmDelete, count } from './ConfirmDelete'
 import { Fees } from './Fees'
 import { NewTask } from './NewTask'
+import { readStudent, StudentFields } from './StudentFields'
 
 /** Homework to check, oldest first. Students who have left the class are skipped. */
 const waitingIn = ({ results, students }: Data) =>
@@ -27,6 +29,7 @@ export function Teacher() {
   const { role, data, refresh } = useStore()
   const navigate = useNavigate()
   const isOwner = role === 'owner'
+  const newAccounts = data.accounts.filter((a) => a.status === 'waiting').length
   // The owner can look at one teacher's classes at a time. Empty means the whole tuition.
   const [view, setView] = useState('')
   const shown = data.teachers.some((t) => t.user_id === view) ? view : ''
@@ -55,6 +58,7 @@ export function Teacher() {
           <NavLink to="/teacher/work">Lessons and tasks</NavLink>
           <NavLink to="/teacher/students">Students</NavLink>
           {isOwner && <NavLink to="/teacher/classes">Classes and teachers</NavLink>}
+          {isOwner && <NavLink to="/teacher/accounts">Accounts{newAccounts > 0 && ` (${newAccounts})`}</NavLink>}
           {isOwner && <NavLink to="/teacher/fees">Fees</NavLink>}
         </nav>
         <button className="link" onClick={async () => { await api.signOut(); await refresh(); navigate('/') }}>Sign out</button>
@@ -67,6 +71,7 @@ export function Teacher() {
           <Route path="work/new" element={<NewTask />} />
           <Route path="students" element={part(<Students />)} />
           {isOwner && <Route path="classes" element={<Classes />} />}
+          {isOwner && <Route path="accounts" element={<Accounts />} />}
           {isOwner && <Route path="fees" element={<Fees />} />}
           <Route path="*" element={<Navigate to="/teacher" replace />} />
         </Routes>
@@ -76,7 +81,8 @@ export function Teacher() {
 }
 
 function Overview() {
-  const { data } = useStore()
+  const { role, data } = useStore()
+  const newAccounts = role === 'owner' ? data.accounts.filter((a) => a.status === 'waiting').length : 0
   const waiting = waitingIn(data)
   const lateFees = data.money.fees.map((f) => billFor(data.money, f)).filter((b) => b.late)
   const needHelp = data.students
@@ -93,6 +99,7 @@ function Overview() {
         <Link className="button light" to="work/new">Add a task</Link>
       </p>
       </section>
+      {newAccounts > 0 && <p className="new-accounts"><strong>{count(newAccounts, 'new account')}</strong> waiting for you. <Link to="accounts">See accounts</Link></p>}
       {lateFees.length > 0 && (
         <p className="late-fees"><strong>{money(totalLeft(lateFees))}</strong> in fees is late. <Link to="fees">See fees</Link></p>
       )}
@@ -274,8 +281,6 @@ function Work() {
   )
 }
 
-const ANIMALS = ['🐢', '🦊', '🐬', '🐘', '🦉', '🐯', '🐼', '🦁', '🐸', '🐧', '🦋', '🐰']
-
 function Students() {
   const { role, data, whole } = useStore()
   const [copied, setCopied] = useState('')
@@ -341,8 +346,6 @@ function Students() {
   )
 }
 
-const BAD_NUMBER = `That number does not look right. Type all ${PHONE_HOME.digits} digits, or start with + and the country code.`
-
 function WhatsappNumber({ student, onClose }: { student: Student; onClose: () => void }) {
   const { data } = useStore()
   const { busy, problem, setProblem, save } = useSave()
@@ -352,7 +355,7 @@ function WhatsappNumber({ student, onClose }: { student: Student; onClose: () =>
     e.preventDefault()
     const typed = String(new FormData(e.currentTarget).get('whatsapp')).trim()
     const number = typed ? readPhone(typed, PHONE_HOME) : null
-    if (typed && !number) return setProblem(BAD_NUMBER)
+    if (typed && !number) return setProblem(BAD_NUMBER(PHONE_HOME))
     if (await save(() => api.setWhatsapp(student.id, number))) onClose()
   }
   return (
@@ -370,7 +373,7 @@ function WhatsappNumber({ student, onClose }: { student: Student; onClose: () =>
 }
 
 function AddStudent() {
-  const { data, refresh } = useStore()
+  const { refresh } = useStore()
   const [status, setStatus] = useState<{ text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -378,23 +381,23 @@ function AddStudent() {
     e.preventDefault()
     const form = e.currentTarget
     const f = new FormData(form)
-    const name = String(f.get('name')).trim()
+    const { student, classIds } = readStudent(f)
     const emails = String(f.get('emails')).split(/[\s,]+/).filter(Boolean)
     if (emails.some((x) => !/^[^@]+@[^@]+\.[^@]+$/.test(x)))
       return setStatus({ text: 'One of the parent emails does not look right.', bad: true })
     const typed = String(f.get('whatsapp')).trim()
     const whatsapp = typed ? readPhone(typed, PHONE_HOME) : null
-    if (typed && !whatsapp) return setStatus({ text: BAD_NUMBER, bad: true })
+    if (typed && !whatsapp) return setStatus({ text: BAD_NUMBER(PHONE_HOME), bad: true })
     setBusy(true)
     try {
       await api.addStudent(
-        { first_name: name, grade: Number(f.get('grade')), avatar: String(f.get('avatar')), pin: String(f.get('pin')) },
+        student,
         [...new Set(emails.map((x) => x.toLowerCase()))],
-        f.getAll('class').map(String),
+        classIds,
         whatsapp,
       )
       form.reset()
-      setStatus({ text: `${name} was added.` })
+      setStatus({ text: `${student.first_name} was added.` })
       await refresh()
     } catch {
       setStatus({ text: 'This did not save. Check your internet connection and try again.', bad: true })
@@ -405,23 +408,7 @@ function AddStudent() {
   return (
     <form className="sheet form" onSubmit={submit}>
       <h2>Add a student</h2>
-      <div className="fields">
-        <label>First name<input name="name" required maxLength={40} autoComplete="off" /></label>
-        <label>Grade<input name="grade" type="number" min={1} max={12} required /></label>
-        <label>Secret number (4 digits)<input name="pin" required pattern="[0-9]{4}" title="Four digits" inputMode="numeric" autoComplete="off" /></label>
-      </div>
-      <fieldset className="animals">
-        <legend>Animal</legend>
-        {ANIMALS.map((a, i) => <label key={a}><input type="radio" name="avatar" value={a} defaultChecked={i === 0} aria-label={`Animal ${a}`} /><span>{a}</span></label>)}
-      </fieldset>
-      {data.classes.length > 0 && (
-        <fieldset>
-          <legend>Classes</legend>
-          <div className="rates">
-            {byName(data.classes).map((c) => <label key={c.id} className="radio"><input type="checkbox" name="class" value={c.id} /> {classLabel(data, c)}</label>)}
-          </div>
-        </fieldset>
-      )}
+      <StudentFields />
       <label>Parent emails, separated by commas<input name="emails" autoComplete="off" /></label>
       <label>Parent’s WhatsApp number, if you have it<input name="whatsapp" type="tel" autoComplete="off" /></label>
       {status && <p className={status.bad ? 'problem' : 'saved'} role="status">{status.text}</p>}

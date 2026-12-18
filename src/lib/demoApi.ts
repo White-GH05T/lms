@@ -3,7 +3,7 @@ import { DEMO_FAMILY, DEMO_TEACHER, samplePhotos, seed } from './demoData'
 import type { Api, Data, Role } from './types'
 
 // Change the number when the shape of the data changes, so old saved demos are left behind.
-const KEY = 'tuition-demo-4'
+const KEY = 'tuition-demo-5'
 type Saved = Data & { photos: Record<string, string> }
 
 function read(): Saved {
@@ -33,6 +33,31 @@ export const demoApi: Api = {
   role: async () => sessionStorage.getItem(KEY) as Role | null,
   signIn: async () => {},
   signOut: async () => sessionStorage.removeItem(KEY),
+  async register(email, _password, details) {
+    change((d) => d.accounts.push({ ...details, user_id: crypto.randomUUID(), email: email.toLowerCase(), status: 'waiting', created_at: new Date().toISOString(), student_ids: [] }))
+    demoSignIn('waiting')
+    return true
+  },
+  approve: async (id, asTeacher, studentIds, added) =>
+    change((d) => {
+      const a = d.accounts.find((x) => x.user_id === id)!
+      if (asTeacher) d.teachers.push({ user_id: id, name: a.name || 'Teacher', is_owner: false })
+      else {
+        a.student_ids = [...studentIds]
+        if (added) {
+          const child = crypto.randomUUID()
+          d.students.push({ ...added.student, id: child })
+          for (const c of d.classes) if (added.classIds.includes(c.id)) c.student_ids.push(child)
+          a.student_ids.push(child)
+        }
+        if (a.status !== 'approved' && a.whatsapp)
+          for (const s of a.student_ids) if (!d.contacts.some((c) => c.student_id === s)) d.contacts.push({ student_id: s, whatsapp: a.whatsapp })
+      }
+      a.status = 'approved'
+      a.pin = null
+    }),
+  stopAccount: async (id) => change((d) => { d.accounts.find((a) => a.user_id === id)!.status = 'stopped' }),
+  removeAccount: async (id) => change((d) => { d.accounts = d.accounts.filter((a) => a.user_id !== id) }),
   async load() {
     const { photos: _, ...data } = read()
     const role = sessionStorage.getItem(KEY)
@@ -43,6 +68,7 @@ export const demoApi: Api = {
         me: DEMO_TEACHER,
         teachers: data.teachers.filter((t) => t.user_id === DEMO_TEACHER),
         contacts: [],
+        accounts: [],
         money: { rates: [], fees: [], payments: [] },
       }
     const { students, tasks, results, money } = data
@@ -54,6 +80,7 @@ export const demoApi: Api = {
       me: null,
       teachers: [],
       contacts: [],
+      accounts: [],
       classes,
       meetLinks: data.meetLinks.filter((l) => classes.some((c) => c.id === l.class_id)),
       students: students.filter((s) => DEMO_FAMILY.includes(s.id)),
@@ -96,6 +123,7 @@ export const demoApi: Api = {
       d.students = d.students.filter((s) => s.id !== id)
       d.results = d.results.filter((r) => r.student_id !== id)
       d.contacts = d.contacts.filter((c) => c.student_id !== id)
+      for (const a of d.accounts) a.student_ids = a.student_ids.filter((x) => x !== id)
       for (const c of d.classes) c.student_ids = c.student_ids.filter((x) => x !== id)
       d.money = {
         rates: d.money.rates.filter((r) => r.student_id !== id),
@@ -122,10 +150,6 @@ export const demoApi: Api = {
       d.meetLinks = d.meetLinks.filter((l) => l.class_id !== class_id)
       if (url) d.meetLinks.push({ class_id, url })
     }),
-  addTeacher: async (name) => {
-    change((d) => d.teachers.push({ user_id: crypto.randomUUID(), name, is_owner: false }))
-    return true
-  },
   removeTeacher: async (id) => change((d) => { d.teachers = d.teachers.filter((t) => t.user_id !== id) }),
   setRates: async (rates) =>
     change((d) => {

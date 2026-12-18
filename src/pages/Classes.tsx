@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { byName, teacherName } from '../lib/classes'
 import { useStore } from '../lib/store'
@@ -95,25 +96,11 @@ function ClassForm({ start, onClose }: { start: Class; onClose: () => void }) {
 
 function Teachers() {
   const { data } = useStore()
-  const { busy, problem, setProblem, save } = useSave()
+  const { busy, problem, save } = useSave()
   const [removing, setRemoving] = useState<string | null>(null)
-  const [added, setAdded] = useState('')
   const teachers = [...data.teachers].sort((a, b) => Number(b.user_id === data.me) - Number(a.user_id === data.me) || Number(b.is_owner) - Number(a.is_owner) || a.name.localeCompare(b.name))
   const classNames = (t: Teacher) => byName(data.classes.filter((c) => c.teacher_id === t.user_id)).map((c) => c.name).join('; ')
 
-  async function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const f = new FormData(form)
-    const name = String(f.get('name')).trim()
-    let found = false
-    setAdded('')
-    const saved = await save(async () => { found = await api.addTeacher(name, String(f.get('email')).trim()) })
-    if (!saved) return
-    if (!found) return setProblem('No sign-in uses that email yet. Add it in Supabase under Authentication > Users first, then try again.')
-    form.reset()
-    setAdded(name)
-  }
   return (
     <>
       <h2>Teachers</h2>
@@ -129,17 +116,8 @@ function Teachers() {
           </li>
         ))}
       </ul>
-      <form className="sheet form" onSubmit={add}>
-        <h2>Add a teacher</h2>
-        <p>First create their sign-in in Supabase under Authentication &gt; Users. Then enter the same email here.</p>
-        <div className="fields">
-          <label>Name<input name="name" required pattern=".*\S.*" maxLength={60} autoComplete="off" /></label>
-          <label>Email<input name="email" type="email" required autoComplete="off" /></label>
-        </div>
-        {problem && <p className="problem" role="alert">{problem}</p>}
-        {added && <p className="saved" role="status">{added} was added. Now give them a class above.</p>}
-        <button className="button" disabled={busy}>Add teacher</button>
-      </form>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      <p>To add a teacher, ask them to register on the sign-in page. Then approve them on <Link to="/teacher/accounts">Accounts</Link> and give them a class above.</p>
     </>
   )
 }

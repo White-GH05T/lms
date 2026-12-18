@@ -7,6 +7,7 @@ import type { Role } from './lib/types'
 import { Home } from './pages/Home'
 import { Parent } from './pages/Parent'
 import { Picker } from './pages/Picker'
+import { Register } from './pages/Register'
 import { TaskPage } from './pages/TaskPage'
 import { Teacher } from './pages/Teacher'
 import { Today } from './pages/Today'
@@ -28,6 +29,7 @@ export function App() {
       )}
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/student" element={<Only role={['family']}><Picker /></Only>} />
         <Route path="/student/:studentId" element={<Only role={['family']}><Today /></Only>} />
         <Route path="/student/:studentId/:taskId" element={<Only role={['family']}><TaskPage /></Only>} />

@@ -71,6 +71,7 @@ body:has(.open-book.social-science) { background: #e2bdf2; }
 .page > *, .page section { min-width: 0; }
 .page section { display: grid; gap: 14px; align-content: start; }
 .page.narrow { max-width: 460px; padding-top: 10vh; }
+.page.register { max-width: 540px; padding-top: 28px; }
 .lead { font-size: 1.15rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .quiet { color: var(--ink-soft); font-size: .95rem; }
@@ -257,6 +258,7 @@ tbody th.title { min-width: 15rem; }
 .fee-part-paid { background: #fff0b8; color: #6b4b00; }
 .fee-not-paid { background: #e3ecff; color: #1f4fc4; }
 .fee-late { background: #ffe3ec; color: #b3124a; }
+.new-accounts { padding: 12px 18px; background: #fff3cf; border-left: 6px solid var(--pencil); }
 .late-fees { padding: 12px 18px; background: #ffe3ec; border-left: 6px solid var(--english); }
 .number { text-align: right; white-space: nowrap; }
 .months { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

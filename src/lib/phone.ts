@@ -5,6 +5,8 @@ interface Home {
   digits: number
 }
 
+export const BAD_NUMBER = (home: Home) => `That number does not look right. Type all ${home.digits} digits, or start with + and the country code.`
+
 /** Turns what someone typed into country code and digits, or null when it can't be a phone number. */
 export function readPhone(typed: string, home: Home): string | null {
   if (/[^\d\s()+.-]/.test(typed)) return null

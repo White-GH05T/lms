@@ -1,6 +1,6 @@
 import { addDays } from './dates'
 import { dueDay, moveMonth, thisMonth } from './fees'
-import type { Class, Contact, Data, FeeData, MeetLink, Result, Student, Task, Teacher } from './types'
+import type { Account, Class, Contact, Data, FeeData, MeetLink, Result, Student, Task, Teacher } from './types'
 
 // Everything here is made up.
 
@@ -39,6 +39,15 @@ const contacts: Contact[] = [
   { student_id: 'maya', whatsapp: '910000000001' },
   { student_id: 'daniel', whatsapp: '910000000001' },
   { student_id: 'sara', whatsapp: '910000000002' },
+]
+
+const person = { wants: 'family', name: '', child_name: null, grade: null, pin: null, whatsapp: null, status: 'approved', student_ids: [] } as const
+const accounts: Account[] = [
+  { ...person, user_id: 'owner', email: 'owner@example.com', wants: 'teacher', name: 'Owner', created_at: '2026-01-01T09:00:00Z', student_ids: [] },
+  { ...person, user_id: DEMO_TEACHER, email: 'priya@example.com', wants: 'teacher', name: 'Priya', created_at: '2026-01-02T09:00:00Z', student_ids: [] },
+  { ...person, user_id: 'family', email: 'family@example.com', name: 'Anita', created_at: '2026-01-03T09:00:00Z', student_ids: [...DEMO_FAMILY] },
+  { ...person, user_id: 'new1', email: 'kavin.parent@example.com', name: 'Deepa', child_name: 'Kavin', grade: 3, pin: '2468', whatsapp: '910000000003', status: 'waiting', created_at: '2026-12-01T09:00:00Z', student_ids: [] },
+  { ...person, user_id: 'new2', email: 'sara.parent@example.com', name: 'Noor', child_name: 'Sara', grade: 4, pin: '1357', whatsapp: '910000000002', status: 'waiting', created_at: '2026-12-02T09:00:00Z', student_ids: [] },
 ]
 
 const tasks: Task[] = [
@@ -166,7 +175,7 @@ const money: FeeData = {
   ],
 }
 
-export const seed = (): Data => structuredClone({ me: null, teachers, classes, meetLinks, students, tasks, results, contacts, money })
+export const seed = (): Data => structuredClone({ me: null, teachers, classes, meetLinks, students, tasks, results, contacts, accounts, money })
 
 const sheet = (body: string) =>
   'data:image/svg+xml,' + encodeURIComponent(

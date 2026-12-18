@@ -18,17 +18,17 @@ To use your own name, change `src/config.ts` and the `<title>` in `index.html`.
 The demo is replaced by real sign-ins as soon as both keys below are set.
 
 1. Create a project at supabase.com. Pick the region nearest your students.
-2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments), `supabase/teachers.sql` (classes, and a separate view for each teacher), `supabase/contacts.sql` (parents' WhatsApp numbers) and `supabase/meet_links.sql` (online classes), in that order.
-3. In the **Authentication** settings, turn off new user sign-ups and leave email confirmation on. Only people you add can then get in.
+2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments), `supabase/teachers.sql` (classes, and a separate view for each teacher), `supabase/contacts.sql` (parents' WhatsApp numbers), `supabase/meet_links.sql` (online classes) and `supabase/registration.sql` (accounts that wait for approval), in that order.
+3. Only after step 2: in the **Authentication** settings, turn on new user sign-ups and turn off email confirmation. Supabase's free email service does not send to the public, so confirmation emails would not arrive. New accounts see nothing until an owner approves them.
 4. In **Authentication > Users**, add yourself with an email and password, and mark the email as confirmed. Copy your user ID.
 5. In **SQL Editor**, make yourself the owner:
    `insert into teachers (user_id, name, is_owner) values ('your-user-id', 'Your name', true);`
 6. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable (anon) key. Never use the secret or service_role key here.
 7. Restart `npm run dev` and sign in.
 
-For each teacher: add them in **Authentication > Users** the same way, then add them on the app's **Classes and teachers** page with the same email and give them a class. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can add teachers, classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
+For each teacher: they register on the sign-in page, and you approve them as a teacher on **Accounts**. Then give them a class on **Classes and teachers**. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can approve accounts and add classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
 
-For each family: add the parent in **Authentication > Users** the same way, then add their child on the app's **Students** page using the same email. The email is what links them, so check the spelling.
+For each family: the parent registers on the sign-in page. On **Accounts**, approve them and choose their child, or add the child as a new student. Emails are not checked by anyone, so make sure you know who it is first. You can also add a child on **Students** with the parent's email before they register; the child is then already ticked when you approve.
 
 For online classes: create a Google Meet link for each class and save it under **Online classes** on the **Overview** page. Students in that class then see a **Join class** button. If a link gets out, make a new one and replace it.
 
@@ -46,8 +46,8 @@ Run `npm run build` with `.env.local` filled in, then upload everything inside `
 - Sign in as two different test parents and confirm that neither sees the other's child.
 - Export the database regularly. The free plan has no automatic backups.
 - Delete old homework photos each term in **Storage > homework**.
-- If a teacher leaves, give their classes to someone else and remove them on **Classes and teachers**. Then delete their user in **Authentication > Users**.
-- If a family leaves, delete the child on the **Students** page. This also removes their work, photos, fees and payments, so export those first if you need them for your accounts. Then delete the parent's user in **Authentication > Users**.
+- If a teacher leaves, give their classes to someone else and remove them on **Classes and teachers**. Then stop and delete their account on **Accounts**.
+- If a family leaves, delete the child on the **Students** page. This also removes their work, photos, fees and payments, so export those first if you need them for your accounts. Then stop and delete the parent's account on **Accounts**.
 
 ## Good to know
 

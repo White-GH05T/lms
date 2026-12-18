@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Api, Class, Contact, Fee, FeeRate, MeetLink, Payment, Result, Student, Task, Teacher } from './types'
+import type { Account, Api, Class, Contact, Fee, FeeRate, MeetLink, Payment, Result, Student, Task, Teacher } from './types'
 
 const PAGE = 1000 // Supabase returns at most this many rows per request.
 
@@ -26,9 +26,16 @@ export function createSupabaseApi(url: string, key: string): Api {
     async role() {
       const { data } = await db.auth.getSession()
       if (!data.session) return null
-      const { data: rows, error } = await db.from('teachers').select('is_owner').eq('user_id', data.session.user.id)
-      if (error) throw error
-      return !rows.length ? 'family' : rows[0].is_owner ? 'owner' : 'teacher'
+      const me = data.session.user.id
+      const [teacher, account] = await Promise.all([
+        db.from('teachers').select('is_owner').eq('user_id', me).maybeSingle(),
+        db.from('accounts').select('status').eq('user_id', me).maybeSingle(),
+      ])
+      if (teacher.error) throw teacher.error
+      if (account.error) throw account.error
+      if (teacher.data) return teacher.data.is_owner ? 'owner' : 'teacher'
+      const status = account.data?.status as Account['status'] | undefined
+      return status === 'approved' ? 'family' : status ?? 'stopped'
     },
     async signIn(email, password) {
       const { error } = await db.auth.signInWithPassword({ email, password })
@@ -38,9 +45,28 @@ export function createSupabaseApi(url: string, key: string): Api {
       const { error } = await db.auth.signOut({ scope: 'local' })
       if (error) throw error
     },
+    async register(email, password, details) {
+      const { data, error } = await db.auth.signUp({ email, password, options: { data: details } })
+      if (error) throw error
+      return data.session !== null
+    },
+    async approve(userId, asTeacher, studentIds, added) {
+      const { error } = await db.rpc('approve_account', {
+        p_user: userId, p_teacher: asTeacher, p_students: studentIds, p_new: added?.student ?? null, p_classes: added?.classIds ?? [],
+      })
+      if (error) throw error
+    },
+    async stopAccount(userId) {
+      const { error } = await db.rpc('stop_account', { p_user: userId })
+      if (error) throw error
+    },
+    async removeAccount(userId) {
+      const { error } = await db.rpc('delete_account', { p_user: userId })
+      if (error) throw error
+    },
     async load() {
       const { data: auth } = await db.auth.getSession()
-      const [teachers, classes, meetLinks, places, students, tasks, results, contacts, rates, fees, payments] = await Promise.all([
+      const [teachers, classes, meetLinks, places, students, tasks, results, contacts, accounts, guardians, rates, fees, payments] = await Promise.all([
         all<Teacher>('teachers', 'user_id'),
         all<Omit<Class, 'student_ids'>>('classes'),
         all<MeetLink>('meet_links', 'class_id'),
@@ -49,6 +75,8 @@ export function createSupabaseApi(url: string, key: string): Api {
         all<Task>('tasks'),
         all<Result>('results'),
         all<Contact>('contacts', 'student_id'),
+        all<Omit<Account, 'student_ids'>>('accounts', 'user_id'),
+        all<{ student_id: string; email: string }>('guardians', 'student_id', 'email'),
         all<FeeRate>('fee_rates', 'student_id'),
         all<Fee>('fees'),
         all<Payment>('payments'),
@@ -57,6 +85,7 @@ export function createSupabaseApi(url: string, key: string): Api {
         me: auth.session?.user.id ?? null,
         teachers, meetLinks, students, tasks, results, contacts,
         classes: classes.map((c) => ({ ...c, student_ids: places.filter((p) => p.class_id === c.id).map((p) => p.student_id) })),
+        accounts: accounts.map((a) => ({ ...a, student_ids: guardians.filter((g) => g.email === a.email).map((g) => g.student_id) })),
         money: { rates, fees, payments },
       }
     },
@@ -166,11 +195,6 @@ export function createSupabaseApi(url: string, key: string): Api {
         ? await db.from('meet_links').upsert({ class_id, url })
         : await db.from('meet_links').delete().eq('class_id', class_id)
       if (error) throw error
-    },
-    async addTeacher(name, email) {
-      const { data, error } = await db.rpc('add_teacher', { p_name: name, p_email: email })
-      if (error) throw error
-      return data as boolean
     },
     async removeTeacher(userId) {
       const { error } = await db.from('teachers').delete().eq('user_id', userId)

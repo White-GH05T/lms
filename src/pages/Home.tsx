@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Logo } from '../components'
 import { api, isDemo } from '../lib/api'
 import { demoSignIn } from '../lib/demoApi'
@@ -18,6 +18,7 @@ export function Home() {
     navigate(path)
   }
 
+  if (role === 'waiting' || role === 'stopped') return <NotOpen />
   if (!isDemo && !role) return <SignIn />
   if (!isDemo && (role === 'teacher' || role === 'owner')) return <Navigate to="/teacher" replace />
 
@@ -44,7 +45,33 @@ export function Home() {
           </button>
         )}
       </div>
+      {isDemo && <Link to="/register">Register</Link>}
       {!isDemo && <button className="link" onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>}
+    </main>
+  )
+}
+
+/** For someone who has signed in but is not approved. */
+function NotOpen() {
+  const { role, refresh } = useStore()
+  const [note, setNote] = useState('')
+  const waiting = role === 'waiting'
+
+  async function check() {
+    setNote('')
+    await refresh().then(() => setNote('Not approved yet.'), () => setNote('That did not work. Check your internet connection.'))
+  }
+  return (
+    <main className="page narrow sunny">
+      <Doodles />
+      <h1><Logo /></h1>
+      <div className="sheet form">
+        <h2>{waiting ? 'Waiting for your teacher' : 'This account is closed'}</h2>
+        <p>{waiting ? 'You are registered. Your teacher must approve your account before you can use it. Then sign in with the same email and password.' : 'Ask your teacher if you think this is a mistake.'}</p>
+        {note && <p role="status">{note}</p>}
+        {waiting && <button className="button" onClick={check}>Check again</button>}
+        <button className="button light" onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
+      </div>
     </main>
   )
 }
@@ -93,6 +120,7 @@ function SignIn() {
         <button className="button" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="quiet">Forgot your password? Ask your teacher for a new one.</p>
       </form>
+      <p>New here? <Link to="/register">Register</Link></p>
     </main>
   )
 }
