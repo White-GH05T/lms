@@ -18,7 +18,7 @@ To use your own name, change `src/config.ts` and the `<title>` in `index.html`.
 The demo is replaced by real sign-ins as soon as both keys below are set.
 
 1. Create a project at supabase.com. Pick the region nearest your students.
-2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules.
+2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql`, which adds fees and payments.
 3. In the **Authentication** settings, turn off new user sign-ups and leave email confirmation on. Only people you add can then get in.
 4. In **Authentication > Users**, add yourself with an email and password, and mark the email as confirmed. Copy your user ID.
 5. In **SQL Editor**, make yourself the teacher:
@@ -38,11 +38,12 @@ Cloudflare Pages: build command `npm run build`, output folder `dist`, and add t
 - Sign in as two different test parents and confirm that neither sees the other's child.
 - Export the database regularly. The free plan has no automatic backups.
 - Delete old homework photos each term in **Storage > homework**.
-- If a family leaves, delete the child's row in `students` (this also removes their results), their folder in **Storage > homework**, and the parent's user.
+- If a family leaves, delete the child's row in `students` (this also removes their results, fees and payments, so export those first if you need them for your accounts), their folder in **Storage > homework**, and the parent's user.
 
 ## Good to know
 
 - The secret number only stops brothers and sisters opening each other's work. The parent's sign-in protects the data.
+- Fees are records only: the app takes no payments. The currency and due day are in `src/config.ts`.
 - Quiz answers are checked in the browser, so use quizzes for practice and not for exams.
 
 ## Checks

@@ -3,7 +3,7 @@ import { api } from './api'
 import type { Data, Role } from './types'
 
 interface Store { role: Role | null; data: Data; refresh: () => Promise<void> }
-const EMPTY: Data = { students: [], tasks: [], results: [] }
+const EMPTY: Data = { students: [], tasks: [], results: [], money: null }
 const Context = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {

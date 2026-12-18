@@ -66,6 +66,7 @@ body:has(.open-book.science) { background: #a5e6c6; }
 .page section { display: grid; gap: 14px; align-content: start; }
 .page.narrow { max-width: 460px; padding-top: 10vh; }
 .lead { font-size: 1.15rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .quiet { color: var(--ink-soft); font-size: .95rem; }
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 22px;
@@ -224,12 +225,26 @@ summary { cursor: pointer; padding: 6px 0; text-decoration: underline; text-unde
 .teacher-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; padding: 8px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
 .teacher-top .link { margin-left: auto; }
 .title-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.scroll { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+.scroll { position: relative; overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: 11px 16px; vertical-align: middle; }
 thead th { background: #dfe9ff; font-weight: 400; white-space: nowrap; }
 .tag { display: inline-block; padding: 2px 12px; border-radius: 99px; background: var(--tint); color: var(--cover); font-weight: 700; }
 tbody tr { border-top: 1px solid var(--line); }
+td .link { white-space: nowrap; margin-right: 12px; }
+td:has(.link), tbody th { white-space: nowrap; }
+.fee-paid { background: #dcf6e8; color: #0a6b40; }
+.fee-part-paid { background: #fff0b8; color: #6b4b00; }
+.fee-not-paid { background: #e3ecff; color: #1f4fc4; }
+.fee-late { background: #ffe3ec; color: #b3124a; }
+.late-fees { padding: 12px 18px; background: #ffe3ec; border-left: 6px solid var(--english); }
+.number { text-align: right; white-space: nowrap; }
+.months { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.months h1 { min-width: 9ch; }
+.fee-panel { display: grid; gap: 18px; border: 3px solid var(--purple); }
+.fee-panel .rows { border: 0; }
+.fee-panel .rows li { border-left: 0; padding-inline: 0; }
+.rates { display: grid; gap: 12px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
 .marking { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 .ink-stars { color: var(--english); }
 .message { white-space: pre-line; user-select: all; }

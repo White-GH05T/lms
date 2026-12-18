@@ -2,3 +2,9 @@
 export const LOGO_LETTERS = 'ARN'
 export const LOGO_WORD = 'Classes'
 export const TUITION_NAME = `${LOGO_LETTERS} ${LOGO_WORD}`
+
+/** Fees are shown in this currency. For example 'LKR' with 'en-LK', or 'USD' with 'en-US'. */
+export const CURRENCY = 'INR'
+export const CURRENCY_LOCALE = 'en-IN'
+/** The day of the month fees are due. Use 28 or less, so it exists in every month. */
+export const FEE_DUE_DAY = 10

@@ -1,5 +1,6 @@
 import { addDays } from './dates'
-import type { Data, Result, Student, Task } from './types'
+import { dueDay, moveMonth, thisMonth } from './fees'
+import type { Data, FeeData, Result, Student, Task } from './types'
 
 // Everything here is made up.
 
@@ -113,7 +114,23 @@ const results: Result[] = [
   result('rohan', 't10', 4, { score: 1, total: 2 }),
 ]
 
-export const seed = (): Data => structuredClone({ students, tasks, results })
+const now = thisMonth()
+const before = moveMonth(now, -1)
+const fee = (id: string, month: string, amount: number) => ({ id: `${id}-${month}`, student_id: id, month, amount, due_on: dueDay(month) })
+const paid = (id: string, month: string, amount: number, method: 'Cash' | 'UPI' | 'Bank transfer') =>
+  ({ id: `p-${id}-${month}`, fee_id: `${id}-${month}`, amount, paid_on: `${month}-05`, method })
+const RATES: Record<string, number> = { maya: 1200, daniel: 1500, amina: 1200, leo: 1200, sara: 1500, rohan: 1500 }
+
+const money: FeeData = {
+  rates: Object.entries(RATES).map(([student_id, amount]) => ({ student_id, amount })),
+  fees: Object.entries(RATES).flatMap(([id, amount]) => [fee(id, before, amount), fee(id, now, amount)]),
+  payments: [
+    ...Object.entries(RATES).filter(([id]) => id !== 'rohan').map(([id, amount]) => paid(id, before, amount, 'Cash')),
+    paid('maya', now, 1200, 'UPI'), paid('daniel', now, 500, 'Cash'), paid('sara', now, 1500, 'Bank transfer'),
+  ],
+}
+
+export const seed = (): Data & { money: FeeData } => structuredClone({ students, tasks, results, money })
 
 const sheet = (body: string) =>
   'data:image/svg+xml,' + encodeURIComponent(

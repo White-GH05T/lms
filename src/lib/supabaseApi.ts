@@ -1,18 +1,33 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Api, Result, Student, Task } from './types'
+import type { Api, Fee, FeeData, FeeRate, Payment, Result, Student, Task } from './types'
 
 const PAGE = 1000 // Supabase returns at most this many rows per request.
 
 export function createSupabaseApi(url: string, key: string): Api {
   const db = createClient(url, key)
 
-  async function all<T>(table: string): Promise<T[]> {
+  async function all<T>(table: string, key = 'id'): Promise<T[]> {
     const rows: T[] = []
     for (;;) {
-      const { data, error } = await db.from(table).select('*').order('id').range(rows.length, rows.length + PAGE - 1)
+      const { data, error } = await db.from(table).select('*').order(key).range(rows.length, rows.length + PAGE - 1)
       if (error) throw error
       rows.push(...(data as T[]))
       if (data.length < PAGE) return rows
+    }
+  }
+
+  async function money(): Promise<FeeData | null> {
+    try {
+      const [rates, fees, payments] = await Promise.all([
+        all<FeeRate>('fee_rates', 'student_id'),
+        all<Fee>('fees'),
+        all<Payment>('payments'),
+      ])
+      return { rates, fees, payments }
+    } catch (e) {
+      // The fee tables don't exist yet. Everything else should still work.
+      if ((e as { code?: string }).code === 'PGRST205') return null
+      throw e
     }
   }
 
@@ -33,12 +48,13 @@ export function createSupabaseApi(url: string, key: string): Api {
       if (error) throw error
     },
     async load() {
-      const [students, tasks, results] = await Promise.all([
+      const [students, tasks, results, feeData] = await Promise.all([
         all<Student>('students'),
         all<Task>('tasks'),
         all<Result>('results'),
+        money(),
       ])
-      return { students, tasks, results }
+      return { students, tasks, results, money: feeData }
     },
     async handIn({ task, student, score, total, photo }) {
       if (photo) {
@@ -89,6 +105,26 @@ export function createSupabaseApi(url: string, key: string): Api {
         await db.from('students').delete().eq('id', id)
         throw linkError
       }
+    },
+    async setRates(rates) {
+      const { error } = await db.from('fee_rates').upsert(rates)
+      if (error) throw error
+    },
+    async addFees(fees) {
+      const { error } = await db.from('fees').upsert(fees, { onConflict: 'student_id,month', ignoreDuplicates: true })
+      if (error) throw error
+    },
+    async changeFee(feeId, amount) {
+      const { error } = await db.from('fees').update({ amount }).eq('id', feeId)
+      if (error) throw error
+    },
+    async addPayment(payment) {
+      const { error } = await db.from('payments').insert(payment)
+      if (error) throw error
+    },
+    async removePayment(paymentId) {
+      const { error } = await db.from('payments').delete().eq('id', paymentId)
+      if (error) throw error
     },
   }
 }

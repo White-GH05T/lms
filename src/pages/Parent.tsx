@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { Photo, Stamp } from '../components'
 import { dayName, isLate } from '../lib/dates'
 import { finished, goingWell, needsPractice, resultFor, starsFor, toDo, topicScores, type TopicScore } from '../lib/progress'
+import { billStatus, billsFor, money, monthName, totalLeft, unpaid } from '../lib/fees'
 import { useStore } from '../lib/store'
+import type { FeeData, Student } from '../lib/types'
 
 const names = (list: TopicScore[]) => list.map((t) => t.topic.toLowerCase()).join(', ')
 
@@ -77,6 +79,8 @@ export function Parent() {
         </section>
       </div>
 
+      {data.money && <ChildFees data={data.money} child={child} />}
+
       <section>
         <h2>Finished work</h2>
         {done.length === 0 && <p>Finished work and the teacher’s comments appear here.</p>}
@@ -97,6 +101,35 @@ export function Parent() {
     </main>
   )
 }
+
+function ChildFees({ data, child }: { data: FeeData; child: Student }) {
+  const bills = billsFor(data, child)
+  if (bills.length === 0) return null
+  const owed = unpaid(bills)
+  return (
+    <section>
+      <h2>Fees</h2>
+      <p className="lead">
+        {owed.length === 0 ? 'All fees are paid. Thank you!' : <><strong>{money(totalLeft(bills))}</strong> left to pay.</>}
+      </p>
+      <ul className="rows">
+        {bills.map((b) => (
+          <li key={b.fee.id}>
+            <div>
+              <strong>{monthName(b.fee.month)}: {money(b.fee.amount)}</strong>
+              {b.payments.map((p) => <span key={p.id}>{money(p.amount)} received {dayName(p.paid_on)} ({p.method})</span>)}
+              {b.left > 0 && <span>{money(b.left)} {b.late ? 'was due' : 'due'} {dayName(b.fee.due_on)}</span>}
+            </div>
+            <FeeTag status={billStatus(b)} />
+          </li>
+        ))}
+      </ul>
+      {owed.length > 0 && <p className="quiet">Pay your teacher directly. The payment appears here once your teacher records it.</p>}
+    </section>
+  )
+}
+
+export const FeeTag = ({ status }: { status: string }) => <span className={`tag fee-${status.toLowerCase().replace(' ', '-')}`}>{status}</span>
 
 export function TopicBars({ scores }: { scores: TopicScore[] }) {
   return (

@@ -6,6 +6,8 @@ import { dayName } from '../lib/dates'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { useStore } from '../lib/store'
 import type { Mark, Result, Student } from '../lib/types'
+import { billFor, money, totalLeft } from '../lib/fees'
+import { Fees } from './Fees'
 import { NewTask } from './NewTask'
 
 const useWaiting = () => {
@@ -26,6 +28,7 @@ export function Teacher() {
           <NavLink to="/teacher/homework">Check homework{waiting > 0 && ` (${waiting})`}</NavLink>
           <NavLink to="/teacher/work">Lessons and tasks</NavLink>
           <NavLink to="/teacher/students">Students</NavLink>
+          <NavLink to="/teacher/fees">Fees</NavLink>
         </nav>
         <button className="link" onClick={async () => { await api.signOut(); await refresh(); navigate('/') }}>Sign out</button>
       </header>
@@ -36,6 +39,7 @@ export function Teacher() {
           <Route path="work" element={<Work />} />
           <Route path="work/new" element={<NewTask />} />
           <Route path="students" element={<Students />} />
+          <Route path="fees" element={<Fees />} />
         </Routes>
       </main>
     </div>
@@ -45,6 +49,8 @@ export function Teacher() {
 function Overview() {
   const { data } = useStore()
   const waiting = useWaiting()
+  const { money: feeData } = data
+  const lateFees = feeData ? feeData.fees.map((f) => billFor(feeData, f)).filter((b) => b.late) : []
   const needHelp = data.students
     .map((s) => ({ student: s, topics: topicScores(data, s).filter(needsPractice), late: lateWork(data, s) }))
     .filter((x) => x.topics.length || x.late.length)
@@ -59,6 +65,9 @@ function Overview() {
         <Link className="button light" to="work/new">Add a task</Link>
       </p>
       </section>
+      {lateFees.length > 0 && (
+        <p className="late-fees"><strong>{money(totalLeft(lateFees))}</strong> in fees is late. <Link to="fees">See fees</Link></p>
+      )}
       <h2>Students who may need help</h2>
       {needHelp.length === 0 ? <p>Nobody is behind right now.</p> : (
         <div className="scroll">

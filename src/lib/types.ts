@@ -52,10 +52,42 @@ export interface Result {
 
 export type Role = 'family' | 'teacher'
 
+export interface FeeRate {
+  student_id: string
+  amount: number
+}
+
+export interface Fee {
+  id: string
+  student_id: string
+  /** YYYY-MM */
+  month: string
+  amount: number
+  due_on: string
+}
+
+export const METHODS = ['Cash', 'UPI', 'Bank transfer', 'Other'] as const
+
+export interface Payment {
+  id: string
+  fee_id: string
+  amount: number
+  paid_on: string
+  method: (typeof METHODS)[number]
+}
+
+export interface FeeData {
+  rates: FeeRate[]
+  fees: Fee[]
+  payments: Payment[]
+}
+
 export interface Data {
   students: Student[]
   tasks: Task[]
   results: Result[]
+  /** Missing until supabase/fees.sql has been run. */
+  money: FeeData | null
 }
 
 export interface HandIn {
@@ -82,4 +114,9 @@ export interface Api {
   mark(resultId: string, mark: Mark): Promise<void>
   addTask(task: Omit<Task, 'id'>): Promise<void>
   addStudent(student: Omit<Student, 'id'>, parentEmails: string[]): Promise<void>
+  setRates(rates: FeeRate[]): Promise<void>
+  addFees(fees: Omit<Fee, 'id'>[]): Promise<void>
+  changeFee(feeId: string, amount: number): Promise<void>
+  addPayment(payment: Omit<Payment, 'id'>): Promise<void>
+  removePayment(paymentId: string): Promise<void>
 }

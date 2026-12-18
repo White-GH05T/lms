@@ -1,4 +1,4 @@
-// Runs supabase/schema.sql in a real in-memory Postgres and checks who can see and change what.
+// Runs the files in supabase/ in a real in-memory Postgres and checks who can see and change what.
 // The auth and storage schemas below are small stand-ins for the ones Supabase provides.
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const TEACHER = id(1), PARENT_A = id(2), PARENT_B = id(3), UNCONFIRMED = id(4)
 const MAYA = id(11), DANIEL = id(12), SARA = id(13)
 const QUIZ2 = id(21), HW2 = id(22), QUIZ4 = id(23), HW3 = id(24)
+const FEE_MAYA = id(31), FEE_SARA = id(32)
 const db = new PGlite()
 
 before(async () => {
@@ -27,7 +28,8 @@ before(async () => {
     -- Supabase opens new public tables to these roles by default; the schema must undo it.
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `)
-  await db.exec(await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8'))
+  for (const file of ['schema.sql', 'fees.sql'])
+    await db.exec(await readFile(new URL(`../supabase/${file}`, import.meta.url), 'utf8'))
   await db.exec(`
     insert into auth.users values
       ('${TEACHER}', 'teacher@example.com', now()), ('${PARENT_A}', 'A@example.com', now()),
@@ -44,6 +46,11 @@ before(async () => {
       ('${QUIZ4}', 'quiz', 4, 'Maths', 't', 't', current_date, '{}');
     insert into results (task_id, student_id, status, score, total) values ('${QUIZ2}', '${SARA}', 'done', 1, 2);
     insert into storage.objects values ('homework', '${SARA}/${HW2}.jpg');
+    insert into fee_rates values ('${MAYA}', 1500), ('${SARA}', 1200);
+    insert into fees values ('${FEE_MAYA}', '${MAYA}', '2026-12', 1500, '2026-12-10'),
+      ('${FEE_SARA}', '${SARA}', '2026-12', 1200, '2026-12-10');
+    insert into payments (fee_id, amount, paid_on, method) values
+      ('${FEE_MAYA}', 500, '2026-12-05', 'Cash'), ('${FEE_SARA}', 1200, '2026-12-06', 'UPI');
   `)
 })
 
@@ -68,7 +75,7 @@ const handIn = (task, student, extra = {}) => {
 }
 
 test('visitors who are not signed in get nothing', async () => {
-  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results'])
+  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments'])
     await refused(null, `select * from ${t}`, { role: 'anon' })
   assert.equal((await as(null, 'select * from storage.objects', { role: 'anon' })).rows.length, 0)
 })
@@ -132,4 +139,26 @@ test('homework photos are private to the family and the teacher', async () => {
 
 test('the teacher sees every student', async () => {
   assert.equal((await rows(TEACHER, 'select * from students')).length, 3)
+})
+
+test("a parent sees only their own children's fees and payments", async () => {
+  assert.deepEqual((await rows(PARENT_A, 'select id from fees')).map((r) => r.id), [FEE_MAYA])
+  assert.deepEqual((await rows(PARENT_A, 'select fee_id from payments')).map((r) => r.fee_id), [FEE_MAYA])
+  assert.deepEqual((await rows(PARENT_B, 'select fee_id from payments')).map((r) => r.fee_id), [FEE_SARA])
+  assert.equal((await rows(PARENT_A, 'select * from fee_rates')).length, 0)
+  assert.equal((await rows(UNCONFIRMED, 'select * from fees')).length, 0)
+})
+
+test('a parent cannot change a fee or record a payment', async () => {
+  await refused(PARENT_A, `insert into payments (fee_id, amount, paid_on, method) values ('${FEE_MAYA}', 1000, '2026-12-07', 'Cash')`)
+  await refused(PARENT_A, `insert into fees (student_id, month, amount, due_on) values ('${MAYA}', '2027-01', 0, '2027-01-10')`)
+  for (const change of ['update fees set amount = 0', 'update payments set amount = 9999', 'delete from fees', 'delete from payments'])
+    assert.equal((await as(PARENT_A, change)).affectedRows, 0, change)
+})
+
+test('the teacher manages fees, and a month cannot be charged twice', async () => {
+  await as(TEACHER, `insert into payments (fee_id, amount, paid_on, method) values ('${FEE_MAYA}', 1000, '2026-12-07', 'Cash')`)
+  await as(TEACHER, `update fees set amount = 1000 where id = '${FEE_MAYA}'`)
+  await assert.rejects(as(TEACHER, `insert into fees (student_id, month, amount, due_on) values ('${MAYA}', '2026-12', 1500, '2026-12-10')`), /unique/)
+  await assert.rejects(as(TEACHER, `insert into payments (fee_id, amount, paid_on, method) values ('${FEE_MAYA}', -5, '2026-12-07', 'Cash')`), /check/)
 })

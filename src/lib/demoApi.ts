@@ -1,12 +1,12 @@
 import { DEMO_FAMILY, samplePhotos, seed } from './demoData'
-import type { Api, Data, Role } from './types'
+import type { Api, Data, FeeData, Role } from './types'
 
 const KEY = 'tuition-demo'
-type Saved = Data & { photos: Record<string, string> }
+type Saved = Data & { money: FeeData; photos: Record<string, string> }
 
 function read(): Saved {
   const saved = localStorage.getItem(KEY)
-  return saved ? JSON.parse(saved) : { ...seed(), photos: samplePhotos }
+  return { ...seed(), photos: samplePhotos, ...(saved && JSON.parse(saved)) }
 }
 function change(edit: (d: Saved) => void) {
   const d = read()
@@ -32,12 +32,14 @@ export const demoApi: Api = {
   signIn: async () => {},
   signOut: async () => sessionStorage.removeItem(KEY),
   async load() {
-    const { students, tasks, results } = read()
-    if (sessionStorage.getItem(KEY) === 'teacher') return { students, tasks, results }
+    const { students, tasks, results, money } = read()
+    if (sessionStorage.getItem(KEY) === 'teacher') return { students, tasks, results, money }
+    const fees = money.fees.filter((f) => DEMO_FAMILY.includes(f.student_id))
     return {
       students: students.filter((s) => DEMO_FAMILY.includes(s.id)),
       tasks,
       results: results.filter((r) => DEMO_FAMILY.includes(r.student_id)),
+      money: { rates: [], fees, payments: money.payments.filter((p) => fees.some((f) => f.id === p.fee_id)) },
     }
   },
   async handIn({ task, student, score, total, photo }) {
@@ -57,4 +59,17 @@ export const demoApi: Api = {
   mark: async (id, mark) => change((d) => Object.assign(d.results.find((r) => r.id === id)!, mark)),
   addTask: async (task) => change((d) => d.tasks.push({ ...task, id: crypto.randomUUID() })),
   addStudent: async (student) => change((d) => d.students.push({ ...student, id: crypto.randomUUID() })),
+  setRates: async (rates) =>
+    change((d) => {
+      d.money.rates = [...d.money.rates.filter((r) => !rates.some((x) => x.student_id === r.student_id)), ...rates]
+    }),
+  addFees: async (fees) =>
+    change((d) => {
+      for (const fee of fees)
+        if (!d.money.fees.some((f) => f.student_id === fee.student_id && f.month === fee.month))
+          d.money.fees.push({ ...fee, id: crypto.randomUUID() })
+    }),
+  changeFee: async (id, amount) => change((d) => { d.money.fees.find((f) => f.id === id)!.amount = amount }),
+  addPayment: async (payment) => change((d) => d.money.payments.push({ ...payment, id: crypto.randomUUID() })),
+  removePayment: async (id) => change((d) => { d.money.payments = d.money.payments.filter((p) => p.id !== id) }),
 }
