@@ -1,0 +1,134 @@
+import { addDays } from './dates'
+import type { Data, Result, Student, Task } from './types'
+
+// Everything here is made up.
+
+/** The two children the demo parent can see. */
+export const DEMO_FAMILY = ['maya', 'daniel']
+
+const students: Student[] = [
+  { id: 'maya', first_name: 'Maya', grade: 2, avatar: '🐢', pin: '1234' },
+  { id: 'daniel', first_name: 'Daniel', grade: 4, avatar: '🦊', pin: '1234' },
+  { id: 'amina', first_name: 'Amina', grade: 2, avatar: '🐬', pin: '1234' },
+  { id: 'leo', first_name: 'Leo', grade: 2, avatar: '🐘', pin: '1234' },
+  { id: 'sara', first_name: 'Sara', grade: 4, avatar: '🦉', pin: '1234' },
+  { id: 'rohan', first_name: 'Rohan', grade: 4, avatar: '🐯', pin: '1234' },
+]
+
+const tasks: Task[] = [
+  {
+    id: 't1', kind: 'lesson', grade: 2, subject: 'Maths', topic: 'Adding', title: 'Adding by making ten', due_on: addDays(0),
+    content: {
+      steps: [
+        'Let’s add 8 and 5. Eight is very close to ten!',
+        'Take 2 from the 5 and give it to the 8. Now you have 10, and there are 3 left over.',
+        '10 and 3 make 13. So 8 + 5 = 13.',
+        'Your turn. Use your fingers or some buttons to try 9 + 4. Who needs one more to make ten?',
+      ],
+    },
+  },
+  {
+    id: 't2', kind: 'quiz', grade: 2, subject: 'Maths', topic: 'Adding', title: 'Make ten quiz', due_on: addDays(0),
+    content: {
+      questions: [
+        { prompt: 'What is 8 + 2?', options: ['9', '10', '12'], answer: '10', why: '8 needs 2 more to make ten.' },
+        { prompt: 'What is 9 + 4?', options: ['12', '13', '14'], answer: '13', why: 'Give 1 to the 9 to make 10. Then add the 3 that is left.' },
+        { prompt: 'What is 7 + 5?', answer: '12', why: 'Give 3 to the 7 to make 10. Then add the 2 that is left.' },
+        { prompt: 'Which one makes ten?', options: ['6 + 3', '5 + 4', '6 + 4'], answer: '6 + 4', why: '6 needs 4 more to make ten.' },
+      ],
+    },
+  },
+  {
+    id: 't3', kind: 'homework', grade: 2, subject: 'English', topic: 'Writing', title: 'Three sentences about my pet', due_on: addDays(1),
+    content: { instructions: 'Write three sentences about a pet you have, or a pet you would like. Start each one with a capital letter and end it with a full stop.' },
+  },
+  {
+    id: 't4', kind: 'quiz', grade: 2, subject: 'English', topic: 'Spelling', title: 'Animal spellings', due_on: addDays(-3),
+    content: { questions: [
+      { prompt: 'Which spelling is right?', options: ['rabit', 'rabbit', 'rabbitt'], answer: 'rabbit' },
+      { prompt: 'Which spelling is right?', options: ['mouse', 'mowse', 'mous'], answer: 'mouse' },
+    ] },
+  },
+  {
+    id: 't5', kind: 'homework', grade: 2, subject: 'Maths', topic: 'Shapes', title: 'Draw and name four shapes', due_on: addDays(-2),
+    content: { instructions: 'Draw four different shapes and write the name under each one.' },
+  },
+  {
+    id: 't6', kind: 'lesson', grade: 2, subject: 'Science', topic: 'Plants', title: 'What plants need to grow', due_on: addDays(2),
+    content: { steps: [
+      'A plant is alive, just like you. It needs some things to grow.',
+      'It needs water. The roots drink it from the soil.',
+      'It needs light. The leaves use light to make food.',
+      'It needs air too. Find a plant near you. Can it get water, light and air?',
+    ] },
+  },
+  {
+    id: 't7', kind: 'quiz', grade: 4, subject: 'Maths', topic: 'Fractions', title: 'Equal fractions', due_on: addDays(-4),
+    content: { questions: [
+      { prompt: 'Which is the same as 1/2?', options: ['2/4', '1/4', '2/3'], answer: '2/4' },
+      { prompt: 'Which is the same as 1/3?', options: ['2/3', '2/6', '3/6'], answer: '2/6' },
+    ] },
+  },
+  {
+    id: 't8', kind: 'quiz', grade: 4, subject: 'Maths', topic: 'Fractions', title: 'Comparing fractions', due_on: addDays(0),
+    content: { questions: [
+      { prompt: 'Which is bigger?', options: ['1/2', '1/4'], answer: '1/2', why: 'Cutting into fewer pieces makes each piece bigger.' },
+      { prompt: 'Which is bigger?', options: ['2/5', '4/5'], answer: '4/5', why: 'The pieces are the same size, so more pieces is bigger.' },
+      { prompt: 'How many quarters make one whole?', answer: '4', why: 'A quarter is one of four equal pieces.' },
+    ] },
+  },
+  {
+    id: 't9', kind: 'homework', grade: 4, subject: 'English', topic: 'Writing', title: 'A letter to a friend', due_on: addDays(-1),
+    content: { instructions: 'Write a short letter to a friend about your last holiday. Remember the date, the greeting and the ending.' },
+  },
+  {
+    id: 't10', kind: 'quiz', grade: 4, subject: 'Science', topic: 'Water cycle', title: 'Where does rain come from?', due_on: addDays(-5),
+    content: { questions: [
+      { prompt: 'What makes sea water rise into the air?', options: ['Heat from the sun', 'Fish', 'The moon'], answer: 'Heat from the sun' },
+      { prompt: 'What are clouds made of?', options: ['Smoke', 'Tiny drops of water', 'Cotton'], answer: 'Tiny drops of water' },
+    ] },
+  },
+]
+
+let n = 0
+const result = (student_id: string, task_id: string, daysAgo: number, rest: Partial<Result>): Result => ({
+  id: `r${++n}`, student_id, task_id, status: 'done', score: null, total: null, stars: null, feedback: null,
+  submitted_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(), ...rest,
+})
+
+const results: Result[] = [
+  result('maya', 't4', 3, { score: 2, total: 2 }),
+  result('maya', 't5', 2, { status: 'checked', stars: 3, feedback: 'Lovely neat drawing, Maya!' }),
+  result('amina', 't4', 3, { score: 2, total: 2 }),
+  result('amina', 't5', 2, { status: 'submitted' }),
+  result('amina', 't1', 0, {}),
+  result('leo', 't4', 2, { score: 1, total: 2 }),
+  result('daniel', 't7', 4, { score: 1, total: 2 }),
+  result('daniel', 't10', 5, { score: 2, total: 2 }),
+  result('daniel', 't9', 1, { status: 'redo', feedback: 'Good story! Please add the date and a greeting at the top.' }),
+  result('sara', 't7', 4, { score: 2, total: 2 }),
+  result('sara', 't9', 1, { status: 'submitted' }),
+  result('sara', 't10', 5, { score: 2, total: 2 }),
+  result('rohan', 't7', 3, { score: 0, total: 2 }),
+  result('rohan', 't10', 4, { score: 1, total: 2 }),
+]
+
+export const seed = (): Data => structuredClone({ students, tasks, results })
+
+const sheet = (body: string) =>
+  'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420"><rect width="600" height="420" fill="#fff"/>${Array.from({ length: 9 }, (_, i) => `<path d="M0 ${50 + i * 42}H600" stroke="#b9d3ea"/>`).join('')}<path d="M60 0V420" stroke="#e79aa4"/><g font-family="Andika, cursive" font-size="26" fill="none" stroke="#3b4a86" stroke-width="3">${body}</g></svg>`,
+  )
+const word = (x: number, y: number, t: string) => `<text x="${x}" y="${y}" fill="#3b4a86" stroke="none">${t}</text>`
+
+/** Pretend homework photos for the demo. */
+export const samplePhotos: Record<string, string> = {
+  'amina/t5': sheet(
+    `<circle cx="150" cy="110" r="48"/><path d="M290 62h100v94H290zM470 156l52-96 54 96zM95 250h130v70H95z"/>` +
+      word(115, 212, 'circle') + word(300, 212, 'square') + word(482, 212, 'triangle') + word(105, 380, 'rectangle'),
+  ),
+  'sara/t9': sheet(
+    ['Monday', 'Dear Amina,', 'We went to the sea. I found six', 'shells and one was pink. Next time', 'you should come too!', 'From your friend, Sara']
+      .map((t, i) => word(80, 84 + i * 42, t)).join(''),
+  ),
+}

@@ -1,0 +1,94 @@
+import { createClient } from '@supabase/supabase-js'
+import type { Api, Result, Student, Task } from './types'
+
+const PAGE = 1000 // Supabase returns at most this many rows per request.
+
+export function createSupabaseApi(url: string, key: string): Api {
+  const db = createClient(url, key)
+
+  async function all<T>(table: string): Promise<T[]> {
+    const rows: T[] = []
+    for (;;) {
+      const { data, error } = await db.from(table).select('*').order('id').range(rows.length, rows.length + PAGE - 1)
+      if (error) throw error
+      rows.push(...(data as T[]))
+      if (data.length < PAGE) return rows
+    }
+  }
+
+  return {
+    async role() {
+      const { data } = await db.auth.getSession()
+      if (!data.session) return null
+      const { data: rows, error } = await db.from('teachers').select('user_id')
+      if (error) throw error
+      return rows.length ? 'teacher' : 'family'
+    },
+    async signIn(email, password) {
+      const { error } = await db.auth.signInWithPassword({ email, password })
+      if (error) throw error
+    },
+    async signOut() {
+      const { error } = await db.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    },
+    async load() {
+      const [students, tasks, results] = await Promise.all([
+        all<Student>('students'),
+        all<Task>('tasks'),
+        all<Result>('results'),
+      ])
+      return { students, tasks, results }
+    },
+    async handIn({ task, student, score, total, photo }) {
+      if (photo) {
+        const { error } = await db.storage
+          .from('homework')
+          .upload(`${student.id}/${task.id}.jpg`, photo, { contentType: 'image/jpeg', upsert: true })
+        if (error) throw error
+      }
+      const { error } = await db.from('results').upsert(
+        {
+          task_id: task.id,
+          student_id: student.id,
+          status: task.kind === 'homework' ? 'submitted' : 'done',
+          score: score ?? null,
+          total: total ?? null,
+          stars: null,
+          feedback: null,
+          submitted_at: new Date().toISOString(),
+        },
+        { onConflict: 'task_id,student_id' },
+      )
+      if (error) throw error
+    },
+    async photoUrl(result) {
+      const { data, error } = await db.storage
+        .from('homework')
+        .createSignedUrl(`${result.student_id}/${result.task_id}.jpg`, 600)
+      return error ? null : data.signedUrl
+    },
+    async mark(resultId, mark) {
+      const { error } = await db.from('results').update(mark).eq('id', resultId)
+      if (error) throw error
+    },
+    async addTask(task) {
+      const { error } = await db.from('tasks').insert(task)
+      if (error) throw error
+    },
+    async addStudent(student, parentEmails) {
+      const id = crypto.randomUUID()
+      const { error } = await db.from('students').insert({ ...student, id })
+      if (error) throw error
+      if (!parentEmails.length) return
+      const { error: linkError } = await db
+        .from('guardians')
+        .insert(parentEmails.map((email) => ({ student_id: id, email: email.toLowerCase() })))
+      if (linkError) {
+        // Don't leave a half-added student behind.
+        await db.from('students').delete().eq('id', id)
+        throw linkError
+      }
+    },
+  }
+}

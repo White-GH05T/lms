@@ -1,0 +1,265 @@
+import { useState, type FormEvent } from 'react'
+import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { Photo } from '../components'
+import { TUITION_NAME } from '../config'
+import { api } from '../lib/api'
+import { dayName } from '../lib/dates'
+import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
+import { useStore } from '../lib/store'
+import type { Mark, Result, Student } from '../lib/types'
+import { NewTask } from './NewTask'
+
+const useWaiting = () => {
+  const { results } = useStore().data
+  return results.filter((r) => r.status === 'submitted').sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
+}
+
+export function Teacher() {
+  const { refresh } = useStore()
+  const navigate = useNavigate()
+  const waiting = useWaiting().length
+  return (
+    <div className="teacher">
+      <header className="teacher-top">
+        <strong>{TUITION_NAME}</strong>
+        <nav className="tabs" aria-label="Teacher">
+          <NavLink to="/teacher" end>Overview</NavLink>
+          <NavLink to="/teacher/homework">Check homework{waiting > 0 && ` (${waiting})`}</NavLink>
+          <NavLink to="/teacher/work">Lessons and tasks</NavLink>
+          <NavLink to="/teacher/students">Students</NavLink>
+        </nav>
+        <button className="link" onClick={async () => { await api.signOut(); await refresh(); navigate('/') }}>Sign out</button>
+      </header>
+      <main className="page">
+        <Routes>
+          <Route index element={<Overview />} />
+          <Route path="homework" element={<CheckHomework />} />
+          <Route path="work" element={<Work />} />
+          <Route path="work/new" element={<NewTask />} />
+          <Route path="students" element={<Students />} />
+        </Routes>
+      </main>
+    </div>
+  )
+}
+
+function Overview() {
+  const { data } = useStore()
+  const waiting = useWaiting()
+  const needHelp = data.students
+    .map((s) => ({ student: s, topics: topicScores(data, s).filter(needsPractice), late: lateWork(data, s) }))
+    .filter((x) => x.topics.length || x.late.length)
+    .sort((a, b) => b.topics.length * 2 + b.late.length - (a.topics.length * 2 + a.late.length))
+
+  return (
+    <>
+      <h1>{waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'piece' : 'pieces'} of homework to check` : 'All homework is checked'}</h1>
+      <p>
+        {waiting.length > 0 && <Link className="button" to="homework">Check homework</Link>}{' '}
+        <Link className="button light" to="work/new">Add a task</Link>
+      </p>
+      <h2>Students who may need help</h2>
+      {needHelp.length === 0 ? <p>Nobody is behind right now.</p> : (
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Student</th><th>Grade</th><th>Finding hard</th><th>Late work</th></tr></thead>
+            <tbody>
+              {needHelp.map(({ student, topics, late }) => (
+                <tr key={student.id}>
+                  <th scope="row">{student.avatar} {student.first_name}</th>
+                  <td>{student.grade}</td>
+                  <td>{topics.map((t) => `${t.topic} ${t.percent}%`).join(', ') || 'None'}</td>
+                  <td>{late.map((t) => t.title).join(', ') || 'None'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="quiet">A topic is listed when quiz scores are under 60%.</p>
+    </>
+  )
+}
+
+function CheckHomework() {
+  const { data } = useStore()
+  const waiting = useWaiting()
+  const result = waiting[0]
+  if (!result)
+    return <><h1>All homework is checked</h1><p>New homework appears here when a family hands it in.</p></>
+  const student = data.students.find((s) => s.id === result.student_id)
+  const task = data.tasks.find((t) => t.id === result.task_id)
+  return (
+    <>
+      <h1>{student?.first_name}: {task?.title}</h1>
+      <p className="lead">Grade {student?.grade} {task?.subject}. {waiting.length === 1 ? 'This is the last one.' : `${waiting.length} left to check.`}</p>
+      <div className="two marking">
+        <Photo result={result} />
+        <MarkForm key={result.id} result={result} />
+      </div>
+      <details><summary>What the homework asked for</summary><p>{task?.content.instructions}</p></details>
+    </>
+  )
+}
+
+const STAR_WORDS = ['Keep practising', 'Good work', 'Excellent']
+
+function MarkForm({ result }: { result: Result }) {
+  const { refresh } = useStore()
+  const [stars, setStars] = useState(0)
+  const [feedback, setFeedback] = useState('')
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function save(status: Mark['status']) {
+    if (status === 'checked' && !stars) return setProblem('Choose the stars first.')
+    if (status === 'redo' && !feedback.trim()) return setProblem('Write a note so the child knows what to change.')
+    setBusy(true)
+    setProblem('')
+    try {
+      await api.mark(result.id, { status, stars: status === 'checked' ? stars : null, feedback: feedback.trim() || null })
+      await refresh()
+    } catch {
+      setProblem('This did not save. Check your internet connection and try again.')
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="sheet form" onSubmit={(e) => { e.preventDefault(); save('checked') }}>
+      <fieldset>
+        <legend>Stars</legend>
+        {STAR_WORDS.map((w, i) => (
+          <label key={w} className="radio">
+            <input type="radio" name="stars" checked={stars === i + 1} onChange={() => setStars(i + 1)} />
+            <span className="ink-stars" aria-hidden="true">{'★'.repeat(i + 1)}</span> {w}
+          </label>
+        ))}
+      </fieldset>
+      <label>Note to the child<textarea rows={3} value={feedback} onChange={(e) => setFeedback(e.target.value)} /></label>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      <div className="turn">
+        <button type="button" className="button light" disabled={busy} onClick={() => save('redo')}>Ask to try again</button>
+        <button className="button" disabled={busy}>Save stars</button>
+      </div>
+    </form>
+  )
+}
+
+function Work() {
+  const { data } = useStore()
+  const tasks = [...data.tasks].sort((a, b) => b.due_on.localeCompare(a.due_on))
+  return (
+    <>
+      <div className="title-row"><h1>Lessons and tasks</h1><Link className="button" to="/teacher/work/new">Add a task</Link></div>
+      {tasks.length === 0 ? <p>Add your first lesson, quiz or homework to get started.</p> : (
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Title</th><th>Type</th><th>Grade</th><th>Subject</th><th>Due</th><th>Finished</th></tr></thead>
+            <tbody>
+              {tasks.map((t) => {
+                const group = data.students.filter((s) => s.grade === t.grade)
+                const done = data.results.filter((r) => r.task_id === t.id && r.status !== 'redo' && group.some((s) => s.id === r.student_id)).length
+                return (
+                  <tr key={t.id}>
+                    <th scope="row">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{t.grade}</td>
+                    <td>{t.subject}</td><td>{dayName(t.due_on)}</td><td>{done} of {group.length}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}
+
+const ANIMALS = ['🐢', '🦊', '🐬', '🐘', '🦉', '🐯', '🐼', '🦁', '🐸', '🐧', '🦋', '🐰']
+
+function Students() {
+  const { data } = useStore()
+  const [copied, setCopied] = useState('')
+  const [message, setMessage] = useState<{ student: Student; text: string } | null>(null)
+  const students = [...data.students].sort((a, b) => a.grade - b.grade || a.first_name.localeCompare(b.first_name))
+
+  async function copy(student: Student) {
+    const text = weeklyMessage(data, student)
+    setMessage({ student, text })
+    setCopied(await navigator.clipboard.writeText(text).then(() => student.id, () => ''))
+  }
+  return (
+    <>
+      <h1>Students</h1>
+      {students.length > 0 && (
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Student</th><th>Grade</th><th>Secret number</th><th>Weekly message</th></tr></thead>
+            <tbody>
+              {students.map((s) => (
+                <tr key={s.id}>
+                  <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{s.pin}</td>
+                  <td><button className="button light" onClick={() => copy(s)} aria-label={`Copy message about ${s.first_name}`}>{copied === s.id ? 'Copied' : 'Copy message'}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {message && (
+        <section className="sheet" aria-live="polite">
+          <h2>Message about {message.student.first_name}</h2>
+          <p className="message">{message.text}</p>
+          <p className="quiet">{copied ? 'Copied. Paste it into WhatsApp.' : 'Select the text above and copy it into WhatsApp.'}</p>
+        </section>
+      )}
+      <AddStudent />
+    </>
+  )
+}
+
+function AddStudent() {
+  const { refresh } = useStore()
+  const [status, setStatus] = useState<{ text: string; bad?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const f = new FormData(form)
+    const name = String(f.get('name')).trim()
+    const emails = String(f.get('emails')).split(/[\s,]+/).filter(Boolean)
+    if (emails.some((x) => !/^[^@]+@[^@]+\.[^@]+$/.test(x)))
+      return setStatus({ text: 'One of the parent emails does not look right.', bad: true })
+    setBusy(true)
+    try {
+      await api.addStudent(
+        { first_name: name, grade: Number(f.get('grade')), avatar: String(f.get('avatar')), pin: String(f.get('pin')) },
+        [...new Set(emails.map((x) => x.toLowerCase()))],
+      )
+      form.reset()
+      setStatus({ text: `${name} was added.` })
+      await refresh()
+    } catch {
+      setStatus({ text: 'This did not save. Check your internet connection and try again.', bad: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="sheet form" onSubmit={submit}>
+      <h2>Add a student</h2>
+      <div className="fields">
+        <label>First name<input name="name" required maxLength={40} autoComplete="off" /></label>
+        <label>Grade<input name="grade" type="number" min={1} max={12} required /></label>
+        <label>Secret number (4 digits)<input name="pin" required pattern="[0-9]{4}" title="Four digits" inputMode="numeric" autoComplete="off" /></label>
+      </div>
+      <fieldset className="animals">
+        <legend>Animal</legend>
+        {ANIMALS.map((a, i) => <label key={a}><input type="radio" name="avatar" value={a} defaultChecked={i === 0} aria-label={`Animal ${a}`} /><span>{a}</span></label>)}
+      </fieldset>
+      <label>Parent emails, separated by commas<input name="emails" autoComplete="off" /></label>
+      {status && <p className={status.bad ? 'problem' : 'saved'} role="status">{status.text}</p>}
+      <button className="button" disabled={busy}>Add student</button>
+    </form>
+  )
+}

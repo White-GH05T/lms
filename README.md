@@ -1,0 +1,50 @@
+# Tuition LMS
+
+A web app for a small tuition class: students do lessons, quizzes and homework, parents see progress, and the teacher sets and checks work.
+
+## Try the demo
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5180. The demo uses made-up children and saves changes only in your browser. Every child's secret number is 1234.
+
+To use your own name, change `src/config.ts` and the `<title>` in `index.html`.
+
+## Connect Supabase
+
+The demo is replaced by real sign-ins as soon as both keys below are set.
+
+1. Create a project at supabase.com. Pick the region nearest your students.
+2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules.
+3. In the **Authentication** settings, turn off new user sign-ups and leave email confirmation on. Only people you add can then get in.
+4. In **Authentication > Users**, add yourself with an email and password, and mark the email as confirmed. Copy your user ID.
+5. In **SQL Editor**, make yourself the teacher:
+   `insert into teachers values ('your-user-id');`
+6. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable (anon) key. Never use the secret or service_role key here.
+7. Restart `npm run dev` and sign in.
+
+For each family: add the parent in **Authentication > Users** the same way, then add their child on the app's **Students** page using the same email. The email is what links them, so check the spelling.
+
+## Put it online free
+
+Cloudflare Pages: build command `npm run build`, output folder `dist`, and add the two `VITE_SUPABASE_...` values as environment variables.
+
+## Before real children use it
+
+- Get each parent's consent and check your country's rules on children's data.
+- Sign in as two different test parents and confirm that neither sees the other's child.
+- Export the database regularly. The free plan has no automatic backups.
+- Delete old homework photos each term in **Storage > homework**.
+- If a family leaves, delete the child's row in `students` (this also removes their results), their folder in **Storage > homework**, and the parent's user.
+
+## Good to know
+
+- The secret number only stops brothers and sisters opening each other's work. The parent's sign-in protects the data.
+- Quiz answers are checked in the browser, so use quizzes for practice and not for exams.
+
+## Checks
+
+`npm test` runs the database access rules in a real in-memory Postgres. `npm run build` checks the code and builds the site.
