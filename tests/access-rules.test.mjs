@@ -58,6 +58,7 @@ before(async () => {
       ('${FEE_MAYA}', 500, '2026-12-05', 'Cash'), ('${FEE_SARA}', 1200, '2026-12-06', 'UPI');
   `)
   await run('teachers.sql')
+  await run('contacts.sql')
   // A second teacher, Priya, has one class with Sara in it. Sara is also in the owner's Grade 2 class.
   await db.exec(`
     insert into auth.users values ('${PRIYA}', 'priya@example.com', now()), ('${NEW_TEACHER}', 'New@example.com', now());
@@ -68,6 +69,7 @@ before(async () => {
       ('${ENGLISH_HW}', 'homework', '${ENGLISH}', 'English', 't', 't', current_date, '{}');
     insert into results (task_id, student_id, status) values ('${ENGLISH_HW}', '${SARA}', 'submitted');
     insert into storage.objects values ('homework', '${SARA}/${ENGLISH_HW}.jpg');
+    insert into contacts values ('${SARA}', '919876543210');
   `)
 })
 
@@ -92,7 +94,7 @@ const handIn = (task, student, extra = {}) => {
 }
 
 test('visitors who are not signed in get nothing', async () => {
-  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students'])
+  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students', 'contacts'])
     await refused(null, `select * from ${t}`, { role: 'anon' })
   await refused(null, `select add_teacher('X', 'a@example.com')`, { role: 'anon' })
   assert.equal((await as(null, 'select * from storage.objects', { role: 'anon' })).rows.length, 0)
@@ -209,6 +211,24 @@ test('a teacher sees no fees and no parent emails', async () => {
     assert.equal((await rows(PRIYA, `select * from ${t}`)).length, 0, t)
 })
 
+test('only an owner sees or changes WhatsApp numbers', async () => {
+  for (const uid of [PRIYA, PARENT_A, PARENT_B]) {
+    assert.equal((await rows(uid, 'select * from contacts')).length, 0)
+    await refused(uid, `insert into contacts values ('${MAYA}', '919876543211')`)
+    assert.equal((await as(uid, `update contacts set whatsapp = '919876543211'`)).affectedRows, 0)
+    assert.equal((await as(uid, 'delete from contacts')).affectedRows, 0)
+  }
+  assert.equal((await rows(TEACHER, 'select * from contacts')).length, 1)
+  const save = (n) => `insert into contacts values ('${SARA}', '${n}') on conflict (student_id) do update set whatsapp = excluded.whatsapp`
+  assert.equal((await as(TEACHER, save('94771234567'))).affectedRows, 1)
+  for (const bad of ['98765', '+919876543210', '0919876543210', 'call me']) await assert.rejects(as(TEACHER, save(bad)), /check/)
+  await db.exec('begin')
+  await db.exec(`delete from students where id = '${SARA}'`)
+  const { rows: left } = await db.query('select * from contacts')
+  await db.exec('rollback')
+  assert.equal(left.length, 0)
+})
+
 test('a teacher sets and marks work for their own classes only', async () => {
   const add = (classId) => `insert into tasks (kind, class_id, subject, topic, title, due_on, content) values ('quiz', '${classId}', 'English', 't', 't', current_date, '{}')`
   const [{ id: grade2 }] = await rows(TEACHER, `select id from classes where name = 'Grade 2'`)
@@ -270,7 +290,7 @@ test('the owner deletes a student, a task or a class with everything that belong
 test('a second owner sees everything, and neither owner can be removed from the app', async () => {
   await db.exec(`update teachers set is_owner = true where user_id = '${PRIYA}'`)
   try {
-    for (const t of ['students', 'classes', 'tasks', 'results', 'fees', 'payments', 'guardians', 'teachers'])
+    for (const t of ['students', 'classes', 'tasks', 'results', 'fees', 'payments', 'guardians', 'contacts', 'teachers'])
       assert.deepEqual((await rows(PRIYA, `select * from ${t}`)).length, (await rows(TEACHER, `select * from ${t}`)).length, t)
     assert.equal((await rows(PRIYA, 'select * from students')).length, 3)
     assert.equal((await as(PRIYA, `delete from teachers where user_id = '${TEACHER}'`)).affectedRows, 0)

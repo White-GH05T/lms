@@ -1,6 +1,6 @@
 import { addDays } from './dates'
 import { dueDay, moveMonth, thisMonth } from './fees'
-import type { Class, Data, FeeData, Result, Student, Task, Teacher } from './types'
+import type { Class, Contact, Data, FeeData, Result, Student, Task, Teacher } from './types'
 
 // Everything here is made up.
 
@@ -29,6 +29,13 @@ const students: Student[] = [
   { id: 'leo', first_name: 'Leo', grade: 2, avatar: '🐘', pin: '1234' },
   { id: 'sara', first_name: 'Sara', grade: 4, avatar: '🦉', pin: '1234' },
   { id: 'rohan', first_name: 'Rohan', grade: 4, avatar: '🐯', pin: '1234' },
+]
+
+// No real Indian mobile number starts with 0, so these reach nobody.
+const contacts: Contact[] = [
+  { student_id: 'maya', whatsapp: '910000000001' },
+  { student_id: 'daniel', whatsapp: '910000000001' },
+  { student_id: 'sara', whatsapp: '910000000002' },
 ]
 
 const tasks: Task[] = [
@@ -156,7 +163,7 @@ const money: FeeData = {
   ],
 }
 
-export const seed = (): Data => structuredClone({ me: null, teachers, classes, students, tasks, results, money })
+export const seed = (): Data => structuredClone({ me: null, teachers, classes, students, tasks, results, contacts, money })
 
 const sheet = (body: string) =>
   'data:image/svg+xml,' + encodeURIComponent(

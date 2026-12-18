@@ -1,12 +1,15 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { Logo, Photo } from '../components'
+import { PHONE_HOME } from '../config'
 import { api } from '../lib/api'
 import { byName, classesOf, classFor, classLabel, forTeacher } from '../lib/classes'
 import { dayName } from '../lib/dates'
+import { readPhone, showPhone } from '../lib/phone'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { OnlyTeacher, useStore } from '../lib/store'
 import { subjectClass, type Data, type Mark, type Result, type Student, type Task } from '../lib/types'
+import { useSave } from '../lib/useSave'
 import { billFor, money, totalLeft } from '../lib/fees'
 import { Classes } from './Classes'
 import { ConfirmDelete, count } from './ConfirmDelete'
@@ -222,6 +225,7 @@ function Students() {
   const { role, data, whole } = useStore()
   const [copied, setCopied] = useState('')
   const [deleting, setDeleting] = useState<Student | null>(null)
+  const [numberFor, setNumberFor] = useState<Student | null>(null)
   const [message, setMessage] = useState<{ student: Student; text: string } | null>(null)
   const students = [...data.students].sort((a, b) => a.grade - b.grade || a.first_name.localeCompare(b.first_name))
 
@@ -236,6 +240,7 @@ function Students() {
   async function copy(student: Student) {
     const text = weeklyMessage(data, student)
     setDeleting(null)
+    setNumberFor(null)
     setMessage({ student, text })
     setCopied(await navigator.clipboard.writeText(text).then(() => student.id, () => ''))
   }
@@ -245,20 +250,30 @@ function Students() {
       {students.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>Secret number</th><th>Weekly message</th>{role === 'owner' && <th><span className="sr-only">Delete</span></th>}</tr></thead>
+            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>Secret number</th>{role === 'owner' && <th>Parent’s WhatsApp</th>}<th>Weekly message</th>{role === 'owner' && <th><span className="sr-only">Delete</span></th>}</tr></thead>
             <tbody>
-              {students.map((s) => (
+              {students.map((s) => {
+                const number = data.contacts.find((c) => c.student_id === s.id)?.whatsapp
+                return (
                 <tr key={s.id}>
                   <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{byName(classesOf(data, s)).map((c) => c.name).join('; ') || 'None yet'}</td><td>{s.pin}</td>
-                  <td><button className="button light" onClick={() => copy(s)} aria-label={`Copy message about ${s.first_name}`}>{copied === s.id ? 'Copied' : 'Copy message'}</button></td>
-                  {role === 'owner' && <td><button className="link" aria-label={`Delete ${s.first_name}`} onClick={() => { setMessage(null); setDeleting(s) }}>Delete</button></td>}
+                  {role === 'owner' && (
+                    <td>
+                      {number && <a className="link" href={`https://wa.me/${number}`} target="_blank" rel="noreferrer" aria-label={`Open WhatsApp chat about ${s.first_name}, ${showPhone(number, PHONE_HOME)}`}>{showPhone(number, PHONE_HOME)}</a>}
+                      <button className="link" aria-label={`${number ? 'Change' : 'Add'} WhatsApp number for ${s.first_name}`} onClick={() => { setMessage(null); setDeleting(null); setNumberFor(s) }}>{number ? 'Change' : 'Add number'}</button>
+                    </td>
+                  )}
+                  <td className="keep"><button className="button light" onClick={() => copy(s)} aria-label={`Copy message about ${s.first_name}`}>{copied === s.id ? 'Copied' : 'Copy message'}</button></td>
+                  {role === 'owner' && <td><button className="link" aria-label={`Delete ${s.first_name}`} onClick={() => { setMessage(null); setNumberFor(null); setDeleting(s) }}>Delete</button></td>}
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
       )}
       {deleting && <ConfirmDelete key={deleting.id} name={deleting.first_name} lost={lostWith(deleting)} change={() => api.removeStudent(deleting.id)} onClose={() => setDeleting(null)} />}
+      {numberFor && <WhatsappNumber key={numberFor.id} student={numberFor} onClose={() => setNumberFor(null)} />}
       {message && (
         <section className="sheet" aria-live="polite">
           <h2>Message about {message.student.first_name}</h2>
@@ -268,6 +283,34 @@ function Students() {
       )}
       {role === 'owner' ? <AddStudent /> : students.length === 0 && <p>You have no students yet. The owner of the tuition adds them to your classes.</p>}
     </>
+  )
+}
+
+const BAD_NUMBER = `That number does not look right. Type all ${PHONE_HOME.digits} digits, or start with + and the country code.`
+
+function WhatsappNumber({ student, onClose }: { student: Student; onClose: () => void }) {
+  const { data } = useStore()
+  const { busy, problem, setProblem, save } = useSave()
+  const old = data.contacts.find((c) => c.student_id === student.id)?.whatsapp
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const typed = String(new FormData(e.currentTarget).get('whatsapp')).trim()
+    const number = typed ? readPhone(typed, PHONE_HOME) : null
+    if (typed && !number) return setProblem(BAD_NUMBER)
+    if (await save(() => api.setWhatsapp(student.id, number))) onClose()
+  }
+  return (
+    <form className="sheet form" onSubmit={submit} ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>
+      <h2>WhatsApp number for {student.first_name}</h2>
+      <label>Parent’s WhatsApp number<input name="whatsapp" type="tel" autoComplete="off" autoFocus defaultValue={old && showPhone(old, PHONE_HOME)} /></label>
+      {old && <p className="quiet">To remove the number, clear the box and save.</p>}
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      <div className="turn">
+        <button type="button" className="button light" onClick={onClose}>Cancel</button>
+        <button className="button" disabled={busy}>Save number</button>
+      </div>
+    </form>
   )
 }
 
@@ -284,12 +327,16 @@ function AddStudent() {
     const emails = String(f.get('emails')).split(/[\s,]+/).filter(Boolean)
     if (emails.some((x) => !/^[^@]+@[^@]+\.[^@]+$/.test(x)))
       return setStatus({ text: 'One of the parent emails does not look right.', bad: true })
+    const typed = String(f.get('whatsapp')).trim()
+    const whatsapp = typed ? readPhone(typed, PHONE_HOME) : null
+    if (typed && !whatsapp) return setStatus({ text: BAD_NUMBER, bad: true })
     setBusy(true)
     try {
       await api.addStudent(
         { first_name: name, grade: Number(f.get('grade')), avatar: String(f.get('avatar')), pin: String(f.get('pin')) },
         [...new Set(emails.map((x) => x.toLowerCase()))],
         f.getAll('class').map(String),
+        whatsapp,
       )
       form.reset()
       setStatus({ text: `${name} was added.` })
@@ -321,6 +368,7 @@ function AddStudent() {
         </fieldset>
       )}
       <label>Parent emails, separated by commas<input name="emails" autoComplete="off" /></label>
+      <label>Parent’s WhatsApp number, if you have it<input name="whatsapp" type="tel" autoComplete="off" /></label>
       {status && <p className={status.bad ? 'problem' : 'saved'} role="status">{status.text}</p>}
       <button className="button" disabled={busy}>Add student</button>
     </form>

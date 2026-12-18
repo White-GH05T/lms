@@ -14,6 +14,12 @@ export interface Student {
   pin: string
 }
 
+export interface Contact {
+  student_id: string
+  /** A parent's number: country code first, digits only. */
+  whatsapp: string
+}
+
 export interface Teacher {
   user_id: string
   name: string
@@ -106,6 +112,8 @@ export interface Data {
   students: Student[]
   tasks: Task[]
   results: Result[]
+  /** Empty for everyone who is not an owner. */
+  contacts: Contact[]
   /** Empty for teachers who are not the owner. */
   money: FeeData
 }
@@ -135,7 +143,9 @@ export interface Api {
   addTask(task: Omit<Task, 'id'>): Promise<void>
   /** Also deletes the work and photos handed in for it. */
   removeTask(taskId: string): Promise<void>
-  addStudent(student: Omit<Student, 'id'>, parentEmails: string[], classIds: string[]): Promise<void>
+  addStudent(student: Omit<Student, 'id'>, parentEmails: string[], classIds: string[], whatsapp: string | null): Promise<void>
+  /** Null removes the number. */
+  setWhatsapp(studentId: string, whatsapp: string | null): Promise<void>
   /** Also deletes their work, photos, fees and payments. */
   removeStudent(studentId: string): Promise<void>
   saveClass(c: Class): Promise<void>

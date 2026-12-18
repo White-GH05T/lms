@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Api, Class, Fee, FeeRate, Payment, Result, Student, Task, Teacher } from './types'
+import type { Api, Class, Contact, Fee, FeeRate, Payment, Result, Student, Task, Teacher } from './types'
 
 const PAGE = 1000 // Supabase returns at most this many rows per request.
 
@@ -40,20 +40,21 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async load() {
       const { data: auth } = await db.auth.getSession()
-      const [teachers, classes, places, students, tasks, results, rates, fees, payments] = await Promise.all([
+      const [teachers, classes, places, students, tasks, results, contacts, rates, fees, payments] = await Promise.all([
         all<Teacher>('teachers', 'user_id'),
         all<Omit<Class, 'student_ids'>>('classes'),
         all<{ class_id: string; student_id: string }>('class_students', 'class_id', 'student_id'),
         all<Student>('students'),
         all<Task>('tasks'),
         all<Result>('results'),
+        all<Contact>('contacts', 'student_id'),
         all<FeeRate>('fee_rates', 'student_id'),
         all<Fee>('fees'),
         all<Payment>('payments'),
       ])
       return {
         me: auth.session?.user.id ?? null,
-        teachers, students, tasks, results,
+        teachers, students, tasks, results, contacts,
         classes: classes.map((c) => ({ ...c, student_ids: places.filter((p) => p.class_id === c.id).map((p) => p.student_id) })),
         money: { rates, fees, payments },
       }
@@ -94,20 +95,27 @@ export function createSupabaseApi(url: string, key: string): Api {
       const { error } = await db.from('tasks').insert(task)
       if (error) throw error
     },
-    async addStudent(student, parentEmails, classIds) {
+    async addStudent(student, parentEmails, classIds, whatsapp) {
       const id = crypto.randomUUID()
       const { error } = await db.from('students').insert({ ...student, id })
       if (error) throw error
       const links = [
         parentEmails.length && db.from('guardians').insert(parentEmails.map((email) => ({ student_id: id, email: email.toLowerCase() }))),
         classIds.length && db.from('class_students').insert(classIds.map((class_id) => ({ class_id, student_id: id }))),
-      ].filter((x) => x !== 0)
+        whatsapp && db.from('contacts').insert({ student_id: id, whatsapp }),
+      ].filter((x) => x !== 0 && x !== null && x !== '')
       const linkError = (await Promise.all(links)).find((r) => r.error)?.error
       if (linkError) {
         // Don't leave a half-added student behind.
         await db.from('students').delete().eq('id', id)
         throw linkError
       }
+    },
+    async setWhatsapp(student_id, whatsapp) {
+      const { error } = whatsapp
+        ? await db.from('contacts').upsert({ student_id, whatsapp })
+        : await db.from('contacts').delete().eq('student_id', student_id)
+      if (error) throw error
     },
     // Photos go first. If anything fails, the rest is still there to try again.
     async removeStudent(studentId) {

@@ -8,3 +8,6 @@ export const CURRENCY = 'INR'
 export const CURRENCY_LOCALE = 'en-IN'
 /** The day of the month fees are due. Use 28 or less, so it exists in every month. */
 export const FEE_DUE_DAY = 10
+
+/** A phone number typed without a country code is taken to be from here. */
+export const PHONE_HOME = { code: '91', digits: 10 }

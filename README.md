@@ -18,7 +18,7 @@ To use your own name, change `src/config.ts` and the `<title>` in `index.html`.
 The demo is replaced by real sign-ins as soon as both keys below are set.
 
 1. Create a project at supabase.com. Pick the region nearest your students.
-2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments) and `supabase/teachers.sql` (classes, and a separate view for each teacher), in that order.
+2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments), `supabase/teachers.sql` (classes, and a separate view for each teacher) and `supabase/contacts.sql` (parents' WhatsApp numbers), in that order.
 3. In the **Authentication** settings, turn off new user sign-ups and leave email confirmation on. Only people you add can then get in.
 4. In **Authentication > Users**, add yourself with an email and password, and mark the email as confirmed. Copy your user ID.
 5. In **SQL Editor**, make yourself the owner:
@@ -26,7 +26,7 @@ The demo is replaced by real sign-ins as soon as both keys below are set.
 6. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable (anon) key. Never use the secret or service_role key here.
 7. Restart `npm run dev` and sign in.
 
-For each teacher: add them in **Authentication > Users** the same way, then add them on the app's **Classes and teachers** page with the same email and give them a class. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees or parent emails. Only an owner can add teachers, classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
+For each teacher: add them in **Authentication > Users** the same way, then add them on the app's **Classes and teachers** page with the same email and give them a class. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can add teachers, classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
 
 For each family: add the parent in **Authentication > Users** the same way, then add their child on the app's **Students** page using the same email. The email is what links them, so check the spelling.
 
@@ -46,7 +46,7 @@ Run `npm run build` with `.env.local` filled in, then upload everything inside `
 ## Good to know
 
 - The secret number only stops brothers and sisters opening each other's work. The parent's sign-in protects the data.
-- Fees are records only: the app takes no payments. The currency and due day are in `src/config.ts`.
+- Fees are records only: the app takes no payments. The currency, due day and phone country code are in `src/config.ts`.
 - Quiz answers are checked in the browser, so use quizzes for practice and not for exams.
 
 ## Checks

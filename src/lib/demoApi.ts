@@ -3,7 +3,7 @@ import { DEMO_FAMILY, DEMO_TEACHER, samplePhotos, seed } from './demoData'
 import type { Api, Data, Role } from './types'
 
 // Change the number when the shape of the data changes, so old saved demos are left behind.
-const KEY = 'tuition-demo-2'
+const KEY = 'tuition-demo-3'
 type Saved = Data & { photos: Record<string, string> }
 
 function read(): Saved {
@@ -42,6 +42,7 @@ export const demoApi: Api = {
         ...forTeacher(data, DEMO_TEACHER),
         me: DEMO_TEACHER,
         teachers: data.teachers.filter((t) => t.user_id === DEMO_TEACHER),
+        contacts: [],
         money: { rates: [], fees: [], payments: [] },
       }
     const { students, tasks, results, money } = data
@@ -52,6 +53,7 @@ export const demoApi: Api = {
     return {
       me: null,
       teachers: [],
+      contacts: [],
       classes,
       students: students.filter((s) => DEMO_FAMILY.includes(s.id)),
       tasks: tasks.filter((t) => classes.some((c) => c.id === t.class_id)),
@@ -75,17 +77,24 @@ export const demoApi: Api = {
   photoUrl: async (r) => read().photos[`${r.student_id}/${r.task_id}`] ?? null,
   mark: async (id, mark) => change((d) => Object.assign(d.results.find((r) => r.id === id)!, mark)),
   addTask: async (task) => change((d) => d.tasks.push({ ...task, id: crypto.randomUUID() })),
-  addStudent: async (student, _emails, classIds) =>
+  addStudent: async (student, _emails, classIds, whatsapp) =>
     change((d) => {
       const id = crypto.randomUUID()
       d.students.push({ ...student, id })
       for (const c of d.classes) if (classIds.includes(c.id)) c.student_ids.push(id)
+      if (whatsapp) d.contacts.push({ student_id: id, whatsapp })
+    }),
+  setWhatsapp: async (id, whatsapp) =>
+    change((d) => {
+      d.contacts = d.contacts.filter((c) => c.student_id !== id)
+      if (whatsapp) d.contacts.push({ student_id: id, whatsapp })
     }),
   removeStudent: async (id) =>
     change((d) => {
       const fees = d.money.fees.filter((f) => f.student_id === id).map((f) => f.id)
       d.students = d.students.filter((s) => s.id !== id)
       d.results = d.results.filter((r) => r.student_id !== id)
+      d.contacts = d.contacts.filter((c) => c.student_id !== id)
       for (const c of d.classes) c.student_ids = c.student_ids.filter((x) => x !== id)
       d.money = {
         rates: d.money.rates.filter((r) => r.student_id !== id),
