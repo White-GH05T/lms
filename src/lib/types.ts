@@ -130,7 +130,11 @@ export interface Api {
   mark(resultId: string, mark: Mark): Promise<void>
   addTask(task: Omit<Task, 'id'>): Promise<void>
   addStudent(student: Omit<Student, 'id'>, parentEmails: string[], classIds: string[]): Promise<void>
+  /** Also deletes their work, photos, fees and payments. */
+  removeStudent(studentId: string): Promise<void>
   saveClass(c: Class): Promise<void>
+  /** Also deletes the class's tasks, and the work and photos handed in for them. */
+  removeClass(classId: string): Promise<void>
   /** False when nobody can sign in with that email yet. */
   addTeacher(name: string, email: string): Promise<boolean>
   removeTeacher(userId: string): Promise<void>

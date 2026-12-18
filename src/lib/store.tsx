@@ -3,7 +3,13 @@ import { api } from './api'
 import { forTeacher } from './classes'
 import type { Data, Role } from './types'
 
-interface Store { role: Role | null; data: Data; refresh: () => Promise<void> }
+interface Store {
+  role: Role | null
+  data: Data
+  /** Everything this person can see, even inside OnlyTeacher. */
+  whole: Data
+  refresh: () => Promise<void>
+}
 const EMPTY: Data = {
   teachers: [], classes: [], students: [], tasks: [], results: [], money: { rates: [], fees: [], payments: [] },
 }
@@ -32,7 +38,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       </main>
     )
   if (!state) return <main className="page narrow"><p role="status">Opening your books…</p></main>
-  return <Context.Provider value={{ ...state, refresh }}>{children}</Context.Provider>
+  return <Context.Provider value={{ ...state, whole: state.data, refresh }}>{children}</Context.Provider>
 }
 
 export const useStore = () => useContext(Context)!

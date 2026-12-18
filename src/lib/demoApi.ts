@@ -79,6 +79,25 @@ export const demoApi: Api = {
       d.students.push({ ...student, id })
       for (const c of d.classes) if (classIds.includes(c.id)) c.student_ids.push(id)
     }),
+  removeStudent: async (id) =>
+    change((d) => {
+      const fees = d.money.fees.filter((f) => f.student_id === id).map((f) => f.id)
+      d.students = d.students.filter((s) => s.id !== id)
+      d.results = d.results.filter((r) => r.student_id !== id)
+      for (const c of d.classes) c.student_ids = c.student_ids.filter((x) => x !== id)
+      d.money = {
+        rates: d.money.rates.filter((r) => r.student_id !== id),
+        fees: d.money.fees.filter((f) => f.student_id !== id),
+        payments: d.money.payments.filter((p) => !fees.includes(p.fee_id)),
+      }
+    }),
+  removeClass: async (id) =>
+    change((d) => {
+      const tasks = d.tasks.filter((t) => t.class_id === id).map((t) => t.id)
+      d.classes = d.classes.filter((c) => c.id !== id)
+      d.tasks = d.tasks.filter((t) => t.class_id !== id)
+      d.results = d.results.filter((r) => !tasks.includes(r.task_id))
+    }),
   saveClass: async (c) => change((d) => { d.classes = [...d.classes.filter((x) => x.id !== c.id), c] }),
   addTeacher: async (name) => {
     change((d) => d.teachers.push({ user_id: crypto.randomUUID(), name, is_owner: false }))

@@ -41,7 +41,7 @@ Run `npm run build` with `.env.local` filled in, then upload everything inside `
 - Export the database regularly. The free plan has no automatic backups.
 - Delete old homework photos each term in **Storage > homework**.
 - If a teacher leaves, give their classes to someone else and remove them on **Classes and teachers**. Then delete their user in **Authentication > Users**.
-- If a family leaves, delete the child's row in `students` (this also removes their results, fees and payments, so export those first if you need them for your accounts), their folder in **Storage > homework**, and the parent's user.
+- If a family leaves, delete the child on the **Students** page. This also removes their work, photos, fees and payments, so export those first if you need them for your accounts. Then delete the parent's user in **Authentication > Users**.
 
 ## Good to know
 

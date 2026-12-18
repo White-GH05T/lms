@@ -224,6 +224,8 @@ summary { cursor: pointer; padding: 6px 0; text-decoration: underline; text-unde
 
 .teacher-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; padding: 8px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
 .teacher-top .link { margin-left: auto; }
+.danger { border: 3px solid var(--english); }
+.button.delete { background: #b3124a; border-color: #b3124a; color: #fff; }
 .view { display: flex; align-items: center; gap: 10px; justify-self: start; }
 .view select { min-height: 44px; padding: 6px 12px; background: var(--paper); border: 2px solid var(--ink-soft); border-radius: 6px; }
 .title-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }

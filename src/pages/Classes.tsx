@@ -4,20 +4,29 @@ import { byName, teacherName } from '../lib/classes'
 import { useStore } from '../lib/store'
 import type { Class, Teacher } from '../lib/types'
 import { useSave } from '../lib/useSave'
+import { ConfirmDelete, count } from './ConfirmDelete'
 
 export function Classes() {
   const { data } = useStore()
   const [editing, setEditing] = useState<Class | null>(null)
+  const [deleting, setDeleting] = useState<Class | null>(null)
   const owner = data.teachers.find((t) => t.is_owner)!
   const classes = byName(data.classes)
+
+  function lostWith(c: Class) {
+    const tasks = data.tasks.filter((t) => t.class_id === c.id)
+    const work = data.results.filter((r) => tasks.some((t) => t.id === r.task_id)).length
+    return `${tasks.length ? `This also deletes its ${count(tasks.length, 'task')} and ${count(work, 'piece')} of work students did for them.` : 'It has no tasks.'} The students stay in your list.`
+  }
 
   return (
     <>
       <div className="title-row">
         <h1>Classes</h1>
-        <button className="button" onClick={() => setEditing({ id: crypto.randomUUID(), name: '', teacher_id: owner.user_id, student_ids: [] })}>Add a class</button>
+        <button className="button" onClick={() => { setDeleting(null); setEditing({ id: crypto.randomUUID(), name: '', teacher_id: owner.user_id, student_ids: [] }) }}>Add a class</button>
       </div>
       {editing && <ClassForm key={editing.id} start={editing} onClose={() => setEditing(null)} />}
+      {deleting && <ConfirmDelete key={deleting.id} name={deleting.name} lost={lostWith(deleting)} change={() => api.removeClass(deleting.id)} onClose={() => setDeleting(null)} />}
       {classes.length === 0 ? <p>Add your first class, then choose its teacher and students.</p> : (
         <div className="scroll">
           <table>
@@ -28,7 +37,7 @@ export function Classes() {
                   <th scope="row">{c.name}</th>
                   <td>{teacherName(data.teachers.find((t) => t.user_id === c.teacher_id))}</td>
                   <td>{data.students.filter((s) => c.student_ids.includes(s.id)).map((s) => s.first_name).sort().join(', ') || 'None yet'}</td>
-                  <td><button className="link" aria-label={`Change ${c.name}`} onClick={() => { setEditing(c); scrollTo(0, 0) }}>Change</button></td>
+                  <td><button className="link" aria-label={`Change ${c.name}`} onClick={() => { setDeleting(null); setEditing(c); scrollTo(0, 0) }}>Change</button>{' '}<button className="link" aria-label={`Delete ${c.name}`} onClick={() => { setEditing(null); setDeleting(c) }}>Delete</button></td>
                 </tr>
               ))}
             </tbody>

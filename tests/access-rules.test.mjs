@@ -229,6 +229,25 @@ test('a teacher cannot change teachers, classes or students, or become the owner
     assert.equal((await as(PRIYA, change)).affectedRows, 0, change)
 })
 
+test('the owner deletes a student or a class with everything that belongs to it', async () => {
+  const left = async (sql) => {
+    await db.exec(`begin; set local role authenticated; set local request.uid = '${TEACHER}'`)
+    try {
+      await db.exec(sql)
+      const n = async (t, where = 'true') => (await db.query(`select count(*)::int as n from ${t} where ${where}`)).rows[0].n
+      return {
+        students: await n('students'), sara: await n('results', `student_id = '${SARA}'`), english: await n('results', `task_id = '${ENGLISH_HW}'`),
+        places: await n('class_students', `student_id = '${SARA}'`), emails: await n('guardians', `student_id = '${SARA}'`),
+        fees: await n('fees', `id = '${FEE_SARA}'`), payments: await n('payments', `fee_id = '${FEE_SARA}'`),
+      }
+    } finally { await db.exec('rollback') }
+  }
+  assert.deepEqual(await left(`delete from students where id = '${SARA}'`),
+    { students: 2, sara: 0, english: 0, places: 0, emails: 0, fees: 0, payments: 0 })
+  assert.deepEqual(await left(`delete from tasks where class_id = '${ENGLISH}'; delete from classes where id = '${ENGLISH}'`),
+    { students: 3, sara: 1, english: 0, places: 1, emails: 2, fees: 1, payments: 1 })
+})
+
 test('the owner adds and removes teachers, who then lose all access', async () => {
   const add = (email) => `select add_teacher('New', '${email}') as ok`
   assert.equal((await rows(TEACHER, add('nobody@example.com')))[0].ok, false)

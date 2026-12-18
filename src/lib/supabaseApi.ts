@@ -16,6 +16,12 @@ export function createSupabaseApi(url: string, key: string): Api {
     }
   }
 
+  async function removePhotos(paths: string[]) {
+    if (!paths.length) return
+    const { error } = await db.storage.from('homework').remove(paths)
+    if (error) throw error
+  }
+
   return {
     async role() {
       const { data } = await db.auth.getSession()
@@ -100,6 +106,25 @@ export function createSupabaseApi(url: string, key: string): Api {
         await db.from('students').delete().eq('id', id)
         throw linkError
       }
+    },
+    // Photos go first. If anything fails, the rest is still there to try again.
+    async removeStudent(studentId) {
+      const { data: photos, error: listError } = await db.storage.from('homework').list(studentId, { limit: 1000 })
+      if (listError) throw listError
+      await removePhotos(photos.map((p) => `${studentId}/${p.name}`))
+      const { error } = await db.from('students').delete().eq('id', studentId)
+      if (error) throw error
+    },
+    async removeClass(classId) {
+      const { data: work, error: workError } = await db
+        .from('results').select('student_id, task_id, tasks!inner(class_id, kind)')
+        .eq('tasks.class_id', classId).eq('tasks.kind', 'homework')
+      if (workError) throw workError
+      await removePhotos(work.map((r) => `${r.student_id}/${r.task_id}.jpg`))
+      const { error: taskError } = await db.from('tasks').delete().eq('class_id', classId)
+      if (taskError) throw taskError
+      const { error } = await db.from('classes').delete().eq('id', classId)
+      if (error) throw error
     },
     async saveClass({ student_ids, ...c }) {
       const { error } = await db.from('classes').upsert(c)

@@ -9,6 +9,7 @@ import { OnlyTeacher, useStore } from '../lib/store'
 import type { Data, Mark, Result, Student } from '../lib/types'
 import { billFor, money, totalLeft } from '../lib/fees'
 import { Classes } from './Classes'
+import { ConfirmDelete, count } from './ConfirmDelete'
 import { Fees } from './Fees'
 import { NewTask } from './NewTask'
 
@@ -211,13 +212,23 @@ function Work() {
 const ANIMALS = ['🐢', '🦊', '🐬', '🐘', '🦉', '🐯', '🐼', '🦁', '🐸', '🐧', '🦋', '🐰']
 
 function Students() {
-  const { role, data } = useStore()
+  const { role, data, whole } = useStore()
   const [copied, setCopied] = useState('')
+  const [deleting, setDeleting] = useState<Student | null>(null)
   const [message, setMessage] = useState<{ student: Student; text: string } | null>(null)
   const students = [...data.students].sort((a, b) => a.grade - b.grade || a.first_name.localeCompare(b.first_name))
 
+  // Counted over the whole tuition, even while looking at one teacher's classes.
+  function lostWith(s: Student) {
+    const work = whole.results.filter((r) => r.student_id === s.id).length
+    const fees = whole.money.fees.filter((f) => f.student_id === s.id)
+    const payments = whole.money.payments.filter((p) => fees.some((f) => f.id === p.fee_id)).length
+    return `This also deletes ${count(work, 'piece')} of their work, their homework photos, ${count(fees.length, 'month')} of fees and ${count(payments, 'payment record')}.`
+  }
+
   async function copy(student: Student) {
     const text = weeklyMessage(data, student)
+    setDeleting(null)
     setMessage({ student, text })
     setCopied(await navigator.clipboard.writeText(text).then(() => student.id, () => ''))
   }
@@ -227,18 +238,20 @@ function Students() {
       {students.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>Secret number</th><th>Weekly message</th></tr></thead>
+            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>Secret number</th><th>Weekly message</th>{role === 'owner' && <th><span className="sr-only">Delete</span></th>}</tr></thead>
             <tbody>
               {students.map((s) => (
                 <tr key={s.id}>
                   <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{byName(classesOf(data, s)).map((c) => c.name).join('; ') || 'None yet'}</td><td>{s.pin}</td>
                   <td><button className="button light" onClick={() => copy(s)} aria-label={`Copy message about ${s.first_name}`}>{copied === s.id ? 'Copied' : 'Copy message'}</button></td>
+                  {role === 'owner' && <td><button className="link" aria-label={`Delete ${s.first_name}`} onClick={() => { setMessage(null); setDeleting(s) }}>Delete</button></td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {deleting && <ConfirmDelete key={deleting.id} name={deleting.first_name} lost={lostWith(deleting)} change={() => api.removeStudent(deleting.id)} onClose={() => setDeleting(null)} />}
       {message && (
         <section className="sheet" aria-live="polite">
           <h2>Message about {message.student.first_name}</h2>
