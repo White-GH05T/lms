@@ -1,24 +1,45 @@
-import { useState, type FormEvent } from 'react'
-import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { Logo, Photo } from '../components'
 import { api } from '../lib/api'
+import { byName, classesOf, classFor, classLabel, forTeacher, teacherName } from '../lib/classes'
 import { dayName } from '../lib/dates'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
-import { useStore } from '../lib/store'
-import type { Mark, Result, Student } from '../lib/types'
+import { OnlyTeacher, useStore } from '../lib/store'
+import type { Data, Mark, Result, Student } from '../lib/types'
 import { billFor, money, totalLeft } from '../lib/fees'
+import { Classes } from './Classes'
 import { Fees } from './Fees'
 import { NewTask } from './NewTask'
 
-const useWaiting = () => {
-  const { results } = useStore().data
-  return results.filter((r) => r.status === 'submitted').sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
-}
+/** Homework to check, oldest first. Students who have left the class are skipped. */
+const waitingIn = ({ results, students }: Data) =>
+  results
+    .filter((r) => r.status === 'submitted' && students.some((s) => s.id === r.student_id))
+    .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
 
 export function Teacher() {
-  const { refresh } = useStore()
+  const { role, data, refresh } = useStore()
   const navigate = useNavigate()
-  const waiting = useWaiting().length
+  const isOwner = role === 'owner'
+  // The owner can look at one teacher's classes at a time. Empty means the whole tuition.
+  const [view, setView] = useState('')
+  const shown = data.teachers.some((t) => t.user_id === view) ? view : ''
+  const waiting = waitingIn(shown ? forTeacher(data, shown) : data).length
+
+  const part = (page: ReactNode) => (
+    <>
+      {isOwner && data.teachers.length > 1 && (
+        <label className="view">Show
+          <select value={shown} onChange={(e) => setView(e.target.value)}>
+            <option value="">Every teacher</option>
+            {data.teachers.map((t) => <option key={t.user_id} value={t.user_id}>{t.is_owner ? 'My classes' : teacherName(t)}</option>)}
+          </select>
+        </label>
+      )}
+      {shown ? <OnlyTeacher teacherId={shown}>{page}</OnlyTeacher> : page}
+    </>
+  )
   return (
     <div className="teacher">
       <header className="teacher-top">
@@ -28,18 +49,21 @@ export function Teacher() {
           <NavLink to="/teacher/homework">Check homework{waiting > 0 && ` (${waiting})`}</NavLink>
           <NavLink to="/teacher/work">Lessons and tasks</NavLink>
           <NavLink to="/teacher/students">Students</NavLink>
-          <NavLink to="/teacher/fees">Fees</NavLink>
+          {isOwner && <NavLink to="/teacher/classes">Classes and teachers</NavLink>}
+          {isOwner && <NavLink to="/teacher/fees">Fees</NavLink>}
         </nav>
         <button className="link" onClick={async () => { await api.signOut(); await refresh(); navigate('/') }}>Sign out</button>
       </header>
       <main className="page">
         <Routes>
-          <Route index element={<Overview />} />
-          <Route path="homework" element={<CheckHomework />} />
-          <Route path="work" element={<Work />} />
+          <Route index element={part(<Overview />)} />
+          <Route path="homework" element={part(<CheckHomework />)} />
+          <Route path="work" element={part(<Work />)} />
           <Route path="work/new" element={<NewTask />} />
-          <Route path="students" element={<Students />} />
-          <Route path="fees" element={<Fees />} />
+          <Route path="students" element={part(<Students />)} />
+          {isOwner && <Route path="classes" element={<Classes />} />}
+          {isOwner && <Route path="fees" element={<Fees />} />}
+          <Route path="*" element={<Navigate to="/teacher" replace />} />
         </Routes>
       </main>
     </div>
@@ -48,9 +72,8 @@ export function Teacher() {
 
 function Overview() {
   const { data } = useStore()
-  const waiting = useWaiting()
-  const { money: feeData } = data
-  const lateFees = feeData ? feeData.fees.map((f) => billFor(feeData, f)).filter((b) => b.late) : []
+  const waiting = waitingIn(data)
+  const lateFees = data.money.fees.map((f) => billFor(data.money, f)).filter((b) => b.late)
   const needHelp = data.students
     .map((s) => ({ student: s, topics: topicScores(data, s).filter(needsPractice), late: lateWork(data, s) }))
     .filter((x) => x.topics.length || x.late.length)
@@ -93,7 +116,7 @@ function Overview() {
 
 function CheckHomework() {
   const { data } = useStore()
-  const waiting = useWaiting()
+  const waiting = waitingIn(data)
   const result = waiting[0]
   if (!result)
     return <><h1>All homework is checked</h1><p>New homework appears here when a family hands it in.</p></>
@@ -164,14 +187,15 @@ function Work() {
       {tasks.length === 0 ? <p>Add your first lesson, quiz or homework to get started.</p> : (
         <div className="scroll">
           <table>
-            <thead><tr><th>Title</th><th>Type</th><th>Grade</th><th>Subject</th><th>Due</th><th>Finished</th></tr></thead>
+            <thead><tr><th>Title</th><th>Type</th><th>Class</th><th>Subject</th><th>Due</th><th>Finished</th></tr></thead>
             <tbody>
               {tasks.map((t) => {
-                const group = data.students.filter((s) => s.grade === t.grade)
+                const c = classFor(data, t)
+                const group = data.students.filter((s) => c?.student_ids.includes(s.id))
                 const done = data.results.filter((r) => r.task_id === t.id && r.status !== 'redo' && group.some((s) => s.id === r.student_id)).length
                 return (
                   <tr key={t.id}>
-                    <th scope="row">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{t.grade}</td>
+                    <th scope="row">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{c && classLabel(data, c)}</td>
                     <td><span className={`tag ${t.subject.toLowerCase()}`}>{t.subject}</span></td><td>{dayName(t.due_on)}</td><td>{done} of {group.length}</td>
                   </tr>
                 )
@@ -187,7 +211,7 @@ function Work() {
 const ANIMALS = ['🐢', '🦊', '🐬', '🐘', '🦉', '🐯', '🐼', '🦁', '🐸', '🐧', '🦋', '🐰']
 
 function Students() {
-  const { data } = useStore()
+  const { role, data } = useStore()
   const [copied, setCopied] = useState('')
   const [message, setMessage] = useState<{ student: Student; text: string } | null>(null)
   const students = [...data.students].sort((a, b) => a.grade - b.grade || a.first_name.localeCompare(b.first_name))
@@ -203,11 +227,11 @@ function Students() {
       {students.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th>Student</th><th>Grade</th><th>Secret number</th><th>Weekly message</th></tr></thead>
+            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>Secret number</th><th>Weekly message</th></tr></thead>
             <tbody>
               {students.map((s) => (
                 <tr key={s.id}>
-                  <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{s.pin}</td>
+                  <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{byName(classesOf(data, s)).map((c) => c.name).join('; ') || 'None yet'}</td><td>{s.pin}</td>
                   <td><button className="button light" onClick={() => copy(s)} aria-label={`Copy message about ${s.first_name}`}>{copied === s.id ? 'Copied' : 'Copy message'}</button></td>
                 </tr>
               ))}
@@ -222,13 +246,13 @@ function Students() {
           <p className="quiet">{copied ? 'Copied. Paste it into WhatsApp.' : 'Select the text above and copy it into WhatsApp.'}</p>
         </section>
       )}
-      <AddStudent />
+      {role === 'owner' ? <AddStudent /> : students.length === 0 && <p>You have no students yet. The owner of the tuition adds them to your classes.</p>}
     </>
   )
 }
 
 function AddStudent() {
-  const { refresh } = useStore()
+  const { data, refresh } = useStore()
   const [status, setStatus] = useState<{ text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -245,6 +269,7 @@ function AddStudent() {
       await api.addStudent(
         { first_name: name, grade: Number(f.get('grade')), avatar: String(f.get('avatar')), pin: String(f.get('pin')) },
         [...new Set(emails.map((x) => x.toLowerCase()))],
+        f.getAll('class').map(String),
       )
       form.reset()
       setStatus({ text: `${name} was added.` })
@@ -267,6 +292,14 @@ function AddStudent() {
         <legend>Animal</legend>
         {ANIMALS.map((a, i) => <label key={a}><input type="radio" name="avatar" value={a} defaultChecked={i === 0} aria-label={`Animal ${a}`} /><span>{a}</span></label>)}
       </fieldset>
+      {data.classes.length > 0 && (
+        <fieldset>
+          <legend>Classes</legend>
+          <div className="rates">
+            {byName(data.classes).map((c) => <label key={c.id} className="radio"><input type="checkbox" name="class" value={c.id} /> {classLabel(data, c)}</label>)}
+          </div>
+        </fieldset>
+      )}
       <label>Parent emails, separated by commas<input name="emails" autoComplete="off" /></label>
       {status && <p className={status.bad ? 'problem' : 'saved'} role="status">{status.text}</p>}
       <button className="button" disabled={busy}>Add student</button>

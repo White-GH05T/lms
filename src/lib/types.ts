@@ -1,4 +1,4 @@
-// These match the tables in supabase/schema.sql.
+// These match the tables in supabase/.
 
 export const SUBJECTS = ['Maths', 'English', 'Science'] as const
 export type Subject = (typeof SUBJECTS)[number]
@@ -10,6 +10,20 @@ export interface Student {
   grade: number
   avatar: string
   pin: string
+}
+
+export interface Teacher {
+  user_id: string
+  name: string
+  /** The owner sees the whole tuition. Other teachers see only their own classes. */
+  is_owner: boolean
+}
+
+export interface Class {
+  id: string
+  name: string
+  teacher_id: string
+  student_ids: string[]
 }
 
 export interface Question {
@@ -30,7 +44,7 @@ export interface TaskContent {
 export interface Task {
   id: string
   kind: Kind
-  grade: number
+  class_id: string
   subject: Subject
   topic: string
   title: string
@@ -50,7 +64,7 @@ export interface Result {
   submitted_at: string
 }
 
-export type Role = 'family' | 'teacher'
+export type Role = 'family' | 'teacher' | 'owner'
 
 export interface FeeRate {
   student_id: string
@@ -83,11 +97,13 @@ export interface FeeData {
 }
 
 export interface Data {
+  teachers: Teacher[]
+  classes: Class[]
   students: Student[]
   tasks: Task[]
   results: Result[]
-  /** Missing until supabase/fees.sql has been run. */
-  money: FeeData | null
+  /** Empty for teachers who are not the owner. */
+  money: FeeData
 }
 
 export interface HandIn {
@@ -113,7 +129,11 @@ export interface Api {
   photoUrl(result: Result): Promise<string | null>
   mark(resultId: string, mark: Mark): Promise<void>
   addTask(task: Omit<Task, 'id'>): Promise<void>
-  addStudent(student: Omit<Student, 'id'>, parentEmails: string[]): Promise<void>
+  addStudent(student: Omit<Student, 'id'>, parentEmails: string[], classIds: string[]): Promise<void>
+  saveClass(c: Class): Promise<void>
+  /** False when nobody can sign in with that email yet. */
+  addTeacher(name: string, email: string): Promise<boolean>
+  removeTeacher(userId: string): Promise<void>
   setRates(rates: FeeRate[]): Promise<void>
   addFees(fees: Omit<Fee, 'id'>[]): Promise<void>
   changeFee(feeId: string, amount: number): Promise<void>

@@ -1,11 +1,25 @@
 import { addDays } from './dates'
 import { dueDay, moveMonth, thisMonth } from './fees'
-import type { Data, FeeData, Result, Student, Task } from './types'
+import type { Class, Data, FeeData, Result, Student, Task, Teacher } from './types'
 
 // Everything here is made up.
 
 /** The two children the demo parent can see. */
 export const DEMO_FAMILY = ['maya', 'daniel']
+/** The teacher behind the demo's Teacher door. */
+export const DEMO_TEACHER = 'priya'
+
+const teachers: Teacher[] = [
+  { user_id: 'owner', name: 'Owner', is_owner: true },
+  { user_id: DEMO_TEACHER, name: 'Priya', is_owner: false },
+]
+
+const classes: Class[] = [
+  { id: 'maths2', name: 'Maths and Science, grade 2', teacher_id: 'owner', student_ids: ['maya', 'amina', 'leo'] },
+  { id: 'maths4', name: 'Maths and Science, grade 4', teacher_id: 'owner', student_ids: ['daniel', 'sara', 'rohan'] },
+  { id: 'english2', name: 'English, grade 2', teacher_id: DEMO_TEACHER, student_ids: ['maya', 'amina', 'leo'] },
+  { id: 'english4', name: 'English, grade 4', teacher_id: DEMO_TEACHER, student_ids: ['daniel', 'sara'] },
+]
 
 const students: Student[] = [
   { id: 'maya', first_name: 'Maya', grade: 2, avatar: '🐢', pin: '1234' },
@@ -18,7 +32,7 @@ const students: Student[] = [
 
 const tasks: Task[] = [
   {
-    id: 't1', kind: 'lesson', grade: 2, subject: 'Maths', topic: 'Adding', title: 'Adding by making ten', due_on: addDays(0),
+    id: 't1', kind: 'lesson', class_id: 'maths2', subject: 'Maths', topic: 'Adding', title: 'Adding by making ten', due_on: addDays(0),
     content: {
       steps: [
         'Let’s add 8 and 5. Eight is very close to ten!',
@@ -29,7 +43,7 @@ const tasks: Task[] = [
     },
   },
   {
-    id: 't2', kind: 'quiz', grade: 2, subject: 'Maths', topic: 'Adding', title: 'Make ten quiz', due_on: addDays(0),
+    id: 't2', kind: 'quiz', class_id: 'maths2', subject: 'Maths', topic: 'Adding', title: 'Make ten quiz', due_on: addDays(0),
     content: {
       questions: [
         { prompt: 'What is 8 + 2?', options: ['9', '10', '12'], answer: '10', why: '8 needs 2 more to make ten.' },
@@ -40,22 +54,22 @@ const tasks: Task[] = [
     },
   },
   {
-    id: 't3', kind: 'homework', grade: 2, subject: 'English', topic: 'Writing', title: 'Three sentences about my pet', due_on: addDays(1),
+    id: 't3', kind: 'homework', class_id: 'english2', subject: 'English', topic: 'Writing', title: 'Three sentences about my pet', due_on: addDays(1),
     content: { instructions: 'Write three sentences about a pet you have, or a pet you would like. Start each one with a capital letter and end it with a full stop.' },
   },
   {
-    id: 't4', kind: 'quiz', grade: 2, subject: 'English', topic: 'Spelling', title: 'Animal spellings', due_on: addDays(-3),
+    id: 't4', kind: 'quiz', class_id: 'english2', subject: 'English', topic: 'Spelling', title: 'Animal spellings', due_on: addDays(-3),
     content: { questions: [
       { prompt: 'Which spelling is right?', options: ['rabit', 'rabbit', 'rabbitt'], answer: 'rabbit' },
       { prompt: 'Which spelling is right?', options: ['mouse', 'mowse', 'mous'], answer: 'mouse' },
     ] },
   },
   {
-    id: 't5', kind: 'homework', grade: 2, subject: 'Maths', topic: 'Shapes', title: 'Draw and name four shapes', due_on: addDays(-2),
+    id: 't5', kind: 'homework', class_id: 'maths2', subject: 'Maths', topic: 'Shapes', title: 'Draw and name four shapes', due_on: addDays(-2),
     content: { instructions: 'Draw four different shapes and write the name under each one.' },
   },
   {
-    id: 't6', kind: 'lesson', grade: 2, subject: 'Science', topic: 'Plants', title: 'What plants need to grow', due_on: addDays(2),
+    id: 't6', kind: 'lesson', class_id: 'maths2', subject: 'Science', topic: 'Plants', title: 'What plants need to grow', due_on: addDays(2),
     content: { steps: [
       'A plant is alive, just like you. It needs some things to grow.',
       'It needs water. The roots drink it from the soil.',
@@ -64,14 +78,14 @@ const tasks: Task[] = [
     ] },
   },
   {
-    id: 't7', kind: 'quiz', grade: 4, subject: 'Maths', topic: 'Fractions', title: 'Equal fractions', due_on: addDays(-4),
+    id: 't7', kind: 'quiz', class_id: 'maths4', subject: 'Maths', topic: 'Fractions', title: 'Equal fractions', due_on: addDays(-4),
     content: { questions: [
       { prompt: 'Which is the same as 1/2?', options: ['2/4', '1/4', '2/3'], answer: '2/4' },
       { prompt: 'Which is the same as 1/3?', options: ['2/3', '2/6', '3/6'], answer: '2/6' },
     ] },
   },
   {
-    id: 't8', kind: 'quiz', grade: 4, subject: 'Maths', topic: 'Fractions', title: 'Comparing fractions', due_on: addDays(0),
+    id: 't8', kind: 'quiz', class_id: 'maths4', subject: 'Maths', topic: 'Fractions', title: 'Comparing fractions', due_on: addDays(0),
     content: { questions: [
       { prompt: 'Which is bigger?', options: ['1/2', '1/4'], answer: '1/2', why: 'Cutting into fewer pieces makes each piece bigger.' },
       { prompt: 'Which is bigger?', options: ['2/5', '4/5'], answer: '4/5', why: 'The pieces are the same size, so more pieces is bigger.' },
@@ -79,11 +93,11 @@ const tasks: Task[] = [
     ] },
   },
   {
-    id: 't9', kind: 'homework', grade: 4, subject: 'English', topic: 'Writing', title: 'A letter to a friend', due_on: addDays(-1),
+    id: 't9', kind: 'homework', class_id: 'english4', subject: 'English', topic: 'Writing', title: 'A letter to a friend', due_on: addDays(-1),
     content: { instructions: 'Write a short letter to a friend about your last holiday. Remember the date, the greeting and the ending.' },
   },
   {
-    id: 't10', kind: 'quiz', grade: 4, subject: 'Science', topic: 'Water cycle', title: 'Where does rain come from?', due_on: addDays(-5),
+    id: 't10', kind: 'quiz', class_id: 'maths4', subject: 'Science', topic: 'Water cycle', title: 'Where does rain come from?', due_on: addDays(-5),
     content: { questions: [
       { prompt: 'What makes sea water rise into the air?', options: ['Heat from the sun', 'Fish', 'The moon'], answer: 'Heat from the sun' },
       { prompt: 'What are clouds made of?', options: ['Smoke', 'Tiny drops of water', 'Cotton'], answer: 'Tiny drops of water' },
@@ -130,7 +144,7 @@ const money: FeeData = {
   ],
 }
 
-export const seed = (): Data & { money: FeeData } => structuredClone({ students, tasks, results, money })
+export const seed = (): Data => structuredClone({ teachers, classes, students, tasks, results, money })
 
 const sheet = (body: string) =>
   'data:image/svg+xml,' + encodeURIComponent(

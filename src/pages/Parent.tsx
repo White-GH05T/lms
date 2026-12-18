@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Photo, Stamp } from '../components'
+import { classesOf } from '../lib/classes'
 import { dayName, isLate } from '../lib/dates'
 import { finished, goingWell, needsPractice, resultFor, starsFor, toDo, topicScores, type TopicScore } from '../lib/progress'
 import { billStatus, billsFor, money, monthName, totalLeft, unpaid } from '../lib/fees'
@@ -53,6 +54,9 @@ export function Parent() {
         <p className="lead">
           {todo.length === 0 ? 'All work is finished.' : `${todo.length} to do${late ? `, ${late} of them late` : ''}.`} Grade {child.grade}.
         </p>
+        <p>
+          {classesOf(data, child).length > 0 && `Classes: ${classesOf(data, child).map((c) => c.name).join('; ')}`}
+        </p>
       </section>
 
       <div className="two">
@@ -79,7 +83,7 @@ export function Parent() {
         </section>
       </div>
 
-      {data.money && <ChildFees data={data.money} child={child} />}
+      <ChildFees data={data.money} child={child} />
 
       <section>
         <h2>Finished work</h2>

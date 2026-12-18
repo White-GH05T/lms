@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import { byName, classLabel } from '../lib/classes'
 import { addDays } from '../lib/dates'
 import { useStore } from '../lib/store'
 import { SUBJECTS, type Kind, type Question, type Subject, type TaskContent } from '../lib/types'
@@ -26,7 +27,7 @@ function toQuestion(d: Draft): Question {
 }
 
 export function NewTask() {
-  const { data, refresh } = useStore()
+  const { role, data, refresh } = useStore()
   const navigate = useNavigate()
   const [kind, setKind] = useState<Kind>('lesson')
   const [questions, setQuestions] = useState<Draft[]>([blank])
@@ -53,7 +54,7 @@ export function NewTask() {
     setProblem('')
     try {
       await api.addTask({
-        kind, content, grade: Number(f.get('grade')), subject: text('subject') as Subject,
+        kind, content, class_id: text('class'), subject: text('subject') as Subject,
         topic: text('topic'), title: text('title'), due_on: text('due_on'),
       })
       await refresh()
@@ -64,6 +65,13 @@ export function NewTask() {
     }
   }
 
+  if (data.classes.length === 0)
+    return (
+      <>
+        <h1>Add a class first</h1>
+        <p>{role === 'owner' ? <>Work is set for a class. <Link to="/teacher/classes">Go to Classes</Link></> : 'You have no classes yet. Ask the owner of the tuition to give you one.'}</p>
+      </>
+    )
   return (
     <form className="form new-task" onSubmit={submit}>
       <h1>Add a task</h1>
@@ -78,7 +86,7 @@ export function NewTask() {
         <label>Topic<input name="topic" required list="topics" maxLength={40} /></label>
         <datalist id="topics">{topics.map((t) => <option key={t}>{t}</option>)}</datalist>
         <label>Subject<select name="subject">{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></label>
-        <label>Grade<input name="grade" type="number" min={1} max={12} defaultValue={2} required /></label>
+        <label>Class<select name="class">{byName(data.classes).map((c) => <option key={c.id} value={c.id}>{classLabel(data, c)}</option>)}</select></label>
         <label>Due<input name="due_on" type="date" defaultValue={addDays(2)} required /></label>
       </div>
 

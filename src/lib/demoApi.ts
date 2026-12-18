@@ -1,12 +1,14 @@
-import { DEMO_FAMILY, samplePhotos, seed } from './demoData'
-import type { Api, Data, FeeData, Role } from './types'
+import { forTeacher } from './classes'
+import { DEMO_FAMILY, DEMO_TEACHER, samplePhotos, seed } from './demoData'
+import type { Api, Data, Role } from './types'
 
-const KEY = 'tuition-demo'
-type Saved = Data & { money: FeeData; photos: Record<string, string> }
+// Change the number when the shape of the data changes, so old saved demos are left behind.
+const KEY = 'tuition-demo-2'
+type Saved = Data & { photos: Record<string, string> }
 
 function read(): Saved {
   const saved = localStorage.getItem(KEY)
-  return { ...seed(), photos: samplePhotos, ...(saved && JSON.parse(saved)) }
+  return saved ? JSON.parse(saved) : { ...seed(), photos: samplePhotos }
 }
 function change(edit: (d: Saved) => void) {
   const d = read()
@@ -32,12 +34,25 @@ export const demoApi: Api = {
   signIn: async () => {},
   signOut: async () => sessionStorage.removeItem(KEY),
   async load() {
-    const { students, tasks, results, money } = read()
-    if (sessionStorage.getItem(KEY) === 'teacher') return { students, tasks, results, money }
+    const { photos: _, ...data } = read()
+    const role = sessionStorage.getItem(KEY)
+    if (role === 'owner') return data
+    if (role === 'teacher')
+      return {
+        ...forTeacher(data, DEMO_TEACHER),
+        teachers: data.teachers.filter((t) => t.user_id === DEMO_TEACHER),
+        money: { rates: [], fees: [], payments: [] },
+      }
+    const { students, tasks, results, money } = data
+    const classes = data.classes
+      .map((c) => ({ ...c, student_ids: c.student_ids.filter((id) => DEMO_FAMILY.includes(id)) }))
+      .filter((c) => c.student_ids.length)
     const fees = money.fees.filter((f) => DEMO_FAMILY.includes(f.student_id))
     return {
+      teachers: [],
+      classes,
       students: students.filter((s) => DEMO_FAMILY.includes(s.id)),
-      tasks,
+      tasks: tasks.filter((t) => classes.some((c) => c.id === t.class_id)),
       results: results.filter((r) => DEMO_FAMILY.includes(r.student_id)),
       money: { rates: [], fees, payments: money.payments.filter((p) => fees.some((f) => f.id === p.fee_id)) },
     }
@@ -58,7 +73,18 @@ export const demoApi: Api = {
   photoUrl: async (r) => read().photos[`${r.student_id}/${r.task_id}`] ?? null,
   mark: async (id, mark) => change((d) => Object.assign(d.results.find((r) => r.id === id)!, mark)),
   addTask: async (task) => change((d) => d.tasks.push({ ...task, id: crypto.randomUUID() })),
-  addStudent: async (student) => change((d) => d.students.push({ ...student, id: crypto.randomUUID() })),
+  addStudent: async (student, _emails, classIds) =>
+    change((d) => {
+      const id = crypto.randomUUID()
+      d.students.push({ ...student, id })
+      for (const c of d.classes) if (classIds.includes(c.id)) c.student_ids.push(id)
+    }),
+  saveClass: async (c) => change((d) => { d.classes = [...d.classes.filter((x) => x.id !== c.id), c] }),
+  addTeacher: async (name) => {
+    change((d) => d.teachers.push({ user_id: crypto.randomUUID(), name, is_owner: false }))
+    return true
+  },
+  removeTeacher: async (id) => change((d) => { d.teachers = d.teachers.filter((t) => t.user_id !== id) }),
   setRates: async (rates) =>
     change((d) => {
       d.money.rates = [...d.money.rates.filter((r) => !rates.some((x) => x.student_id === r.student_id)), ...rates]

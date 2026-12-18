@@ -1,4 +1,5 @@
 import { TUITION_NAME } from '../config'
+import { classesOf } from './classes'
 import { isLate } from './dates'
 import type { Data, Result, Student, Task } from './types'
 
@@ -7,8 +8,9 @@ export const resultFor = (data: Data, student: Student, task: Task) =>
 
 /** Work still to do, soonest first. Homework sent back by the teacher counts. */
 export function toDo(data: Data, student: Student) {
+  const classes = classesOf(data, student)
   return data.tasks
-    .filter((t) => t.grade === student.grade)
+    .filter((t) => classes.some((c) => c.id === t.class_id))
     .filter((t) => {
       const r = resultFor(data, student, t)
       return !r || r.status === 'redo'

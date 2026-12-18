@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
+import { forTeacher } from './classes'
 import type { Data, Role } from './types'
 
 interface Store { role: Role | null; data: Data; refresh: () => Promise<void> }
-const EMPTY: Data = { students: [], tasks: [], results: [], money: null }
+const EMPTY: Data = {
+  teachers: [], classes: [], students: [], tasks: [], results: [], money: { rates: [], fees: [], payments: [] },
+}
 const Context = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -33,3 +36,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 }
 
 export const useStore = () => useContext(Context)!
+
+/** Everything inside sees only this teacher's part of the data. */
+export function OnlyTeacher({ teacherId, children }: { teacherId: string; children: ReactNode }) {
+  const store = useStore()
+  return <Context.Provider value={{ ...store, data: forTeacher(store.data, teacherId) }}>{children}</Context.Provider>
+}

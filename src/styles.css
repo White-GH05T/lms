@@ -98,7 +98,7 @@ body:has(.open-book.science) { background: #a5e6c6; }
 .kind-icon svg { width: 24px; height: 24px; }
 .door .plate { text-align: center; padding-block: 18px; }
 .door .plate strong { font-size: 1.6rem; }
-.door:last-child:nth-child(3) { background-color: var(--purple); }
+.door.owner { background-color: var(--purple); }
 a.book, button.book { transition: transform .15s; }
 a.book:hover, button.book:hover { transform: rotate(-1deg) translateY(-3px); }
 .shelf, .doors { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
@@ -224,6 +224,8 @@ summary { cursor: pointer; padding: 6px 0; text-decoration: underline; text-unde
 
 .teacher-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; padding: 8px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
 .teacher-top .link { margin-left: auto; }
+.view { display: flex; align-items: center; gap: 10px; justify-self: start; }
+.view select { min-height: 44px; padding: 6px 12px; background: var(--paper); border: 2px solid var(--ink-soft); border-radius: 6px; }
 .title-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .scroll { position: relative; overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -251,11 +253,11 @@ td:has(.link), tbody th { white-space: nowrap; }
 
 .form { display: grid; gap: 18px; }
 .form label { display: grid; gap: 4px; align-content: start; }
-.form input:not([type='radio']), .form select, .form textarea { width: 100%; min-height: 46px; padding: 8px 12px; background: var(--paper); border: 2px solid var(--ink-soft); border-radius: 6px; }
+.form input:not([type='radio'], [type='checkbox']), .form select, .form textarea { width: 100%; min-height: 46px; padding: 8px 12px; background: var(--paper); border: 2px solid var(--ink-soft); border-radius: 6px; }
 .form fieldset:not(.sheet) { border: 0; }
 .form legend { font-weight: 700; padding: 0; }
 .form .radio { display: flex; align-items: center; gap: 10px; min-height: 40px; }
-.form input[type='radio'] { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.form input:is([type='radio'], [type='checkbox']) { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 .fields { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; }
 .new-task { max-width: 780px; }
 .kinds { display: flex; flex-wrap: wrap; gap: 4px 28px; }

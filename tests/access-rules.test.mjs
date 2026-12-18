@@ -6,9 +6,10 @@ import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
-const TEACHER = id(1), PARENT_A = id(2), PARENT_B = id(3), UNCONFIRMED = id(4)
+const TEACHER = id(1), PARENT_A = id(2), PARENT_B = id(3), UNCONFIRMED = id(4), PRIYA = id(5), NEW_TEACHER = id(6)
 const MAYA = id(11), DANIEL = id(12), SARA = id(13)
 const QUIZ2 = id(21), HW2 = id(22), QUIZ4 = id(23), HW3 = id(24)
+const ENGLISH = id(41), ENGLISH_HW = id(25)
 const FEE_MAYA = id(31), FEE_SARA = id(32)
 const db = new PGlite()
 
@@ -17,7 +18,8 @@ before(async () => {
     create role anon; create role authenticated;
     create schema auth; create schema storage;
     grant usage on schema auth, storage, public to anon, authenticated;
-    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
+    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz,
+      created_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     create table storage.buckets (id text primary key, name text, public boolean,
@@ -25,11 +27,14 @@ before(async () => {
     create table storage.objects (bucket_id text, name text, primary key (bucket_id, name));
     alter table storage.objects enable row level security;
     grant all on storage.objects to anon, authenticated;
+    alter default privileges in schema public grant execute on functions to anon, authenticated;
     -- Supabase opens new public tables to these roles by default; the schema must undo it.
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `)
-  for (const file of ['schema.sql', 'fees.sql'])
-    await db.exec(await readFile(new URL(`../supabase/${file}`, import.meta.url), 'utf8'))
+  const run = async (file) => db.exec(await readFile(new URL(`../supabase/${file}`, import.meta.url), 'utf8'))
+  await run('schema.sql')
+  await run('fees.sql')
+  // This data exists before teachers.sql runs, so every test below also checks that it is carried over.
   await db.exec(`
     insert into auth.users values
       ('${TEACHER}', 'teacher@example.com', now()), ('${PARENT_A}', 'A@example.com', now()),
@@ -51,6 +56,18 @@ before(async () => {
       ('${FEE_SARA}', '${SARA}', '2026-12', 1200, '2026-12-10');
     insert into payments (fee_id, amount, paid_on, method) values
       ('${FEE_MAYA}', 500, '2026-12-05', 'Cash'), ('${FEE_SARA}', 1200, '2026-12-06', 'UPI');
+  `)
+  await run('teachers.sql')
+  // A second teacher, Priya, has one class with Sara in it. Sara is also in the owner's Grade 2 class.
+  await db.exec(`
+    insert into auth.users values ('${PRIYA}', 'priya@example.com', now()), ('${NEW_TEACHER}', 'New@example.com', now());
+    insert into teachers values ('${PRIYA}', 'Priya', false);
+    insert into classes values ('${ENGLISH}', 'English', '${PRIYA}');
+    insert into class_students values ('${ENGLISH}', '${SARA}');
+    insert into tasks (id, kind, class_id, subject, topic, title, due_on, content) values
+      ('${ENGLISH_HW}', 'homework', '${ENGLISH}', 'English', 't', 't', current_date, '{}');
+    insert into results (task_id, student_id, status) values ('${ENGLISH_HW}', '${SARA}', 'submitted');
+    insert into storage.objects values ('homework', '${SARA}/${ENGLISH_HW}.jpg');
   `)
 })
 
@@ -75,8 +92,9 @@ const handIn = (task, student, extra = {}) => {
 }
 
 test('visitors who are not signed in get nothing', async () => {
-  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments'])
+  for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students'])
     await refused(null, `select * from ${t}`, { role: 'anon' })
+  await refused(null, `select add_teacher('X', 'a@example.com')`, { role: 'anon' })
   assert.equal((await as(null, 'select * from storage.objects', { role: 'anon' })).rows.length, 0)
 })
 
@@ -84,7 +102,7 @@ test('a parent sees only their own children and those results', async () => {
   const names = (await rows(PARENT_A, 'select first_name from students order by 1')).map((r) => r.first_name)
   assert.deepEqual(names, ['Daniel', 'Maya'])
   assert.equal((await rows(PARENT_A, 'select * from results')).length, 0)
-  assert.equal((await rows(PARENT_B, 'select * from results')).length, 1)
+  assert.equal((await rows(PARENT_B, 'select * from results')).length, 2)
   assert.equal((await rows(PARENT_A, 'select * from guardians')).length, 0)
 })
 
@@ -92,9 +110,13 @@ test('an unconfirmed email gives no access', async () => {
   assert.equal((await rows(UNCONFIRMED, 'select * from students')).length, 0)
 })
 
-test("a parent sees only tasks for their children's grades", async () => {
-  const grades = (await rows(PARENT_A, 'select distinct grade from tasks order by 1')).map((r) => r.grade)
-  assert.deepEqual(grades, [2, 4])
+test("a parent sees only their children's classes and the tasks in them", async () => {
+  const ids = async (uid) => (await rows(uid, 'select id from tasks order by 1')).map((r) => r.id)
+  assert.deepEqual(await ids(PARENT_A), [QUIZ2, HW2, QUIZ4])
+  assert.deepEqual(await ids(PARENT_B), [QUIZ2, HW2, ENGLISH_HW])
+  assert.deepEqual((await rows(PARENT_A, 'select name from classes order by 1')).map((r) => r.name), ['Grade 2', 'Grade 4'])
+  assert.equal((await rows(PARENT_A, 'select * from class_students')).length, 2)
+  assert.equal((await rows(PARENT_A, 'select * from teachers')).length, 0)
 })
 
 test('a parent can hand in work, for their own child only', async () => {
@@ -102,6 +124,7 @@ test('a parent can hand in work, for their own child only', async () => {
   await as(PARENT_A, handIn(HW2, MAYA, { status: 'submitted' }))
   await refused(PARENT_A, handIn(HW2, SARA, { status: 'submitted' }))
   await refused(PARENT_A, handIn(QUIZ4, MAYA))
+  await refused(PARENT_A, handIn(ENGLISH_HW, MAYA, { status: 'submitted' }))
 })
 
 test('a parent cannot mark homework or write feedback', async () => {
@@ -121,23 +144,25 @@ test('work can be handed in again until the teacher checks it', async () => {
 })
 
 test('a parent cannot change students, tasks or become a teacher', async () => {
-  await refused(PARENT_A, `insert into teachers values ('${PARENT_A}')`)
+  await refused(PARENT_A, `insert into teachers (user_id) values ('${PARENT_A}')`)
+  await refused(PARENT_A, `insert into class_students values ('${ENGLISH}', '${MAYA}')`)
+  await assert.rejects(as(PARENT_A, `select add_teacher('A', 'a@example.com')`), /Only the owner/)
   await refused(PARENT_A, `insert into guardians values ('${SARA}', 'a@example.com')`)
   await refused(PARENT_A, `insert into tasks (kind, grade, subject, topic, title, due_on, content) values ('quiz', 2, 'Maths', 't', 't', current_date, '{}')`)
   assert.equal((await as(PARENT_A, `update students set first_name = 'X'`)).affectedRows, 0)
   assert.equal((await as(PARENT_A, 'delete from results')).affectedRows, 0)
 })
 
-test('homework photos are private to the family and the teacher', async () => {
+test('homework photos are private to the family, their teacher and the owner', async () => {
   const photos = 'select * from storage.objects'
   assert.equal((await rows(PARENT_A, photos)).length, 0)
-  assert.equal((await rows(PARENT_B, photos)).length, 1)
-  assert.equal((await rows(TEACHER, photos)).length, 1)
+  assert.equal((await rows(PARENT_B, photos)).length, 2)
+  assert.equal((await rows(TEACHER, photos)).length, 2)
   await as(PARENT_A, `insert into storage.objects values ('homework', '${DANIEL}/${QUIZ4}.jpg')`)
   await refused(PARENT_A, `insert into storage.objects values ('homework', '${SARA}/${QUIZ2}.jpg')`)
 })
 
-test('the teacher sees every student', async () => {
+test('the owner sees every student', async () => {
   assert.equal((await rows(TEACHER, 'select * from students')).length, 3)
 })
 
@@ -156,9 +181,65 @@ test('a parent cannot change a fee or record a payment', async () => {
     assert.equal((await as(PARENT_A, change)).affectedRows, 0, change)
 })
 
-test('the teacher manages fees, and a month cannot be charged twice', async () => {
+test('the owner manages fees, and a month cannot be charged twice', async () => {
   await as(TEACHER, `insert into payments (fee_id, amount, paid_on, method) values ('${FEE_MAYA}', 1000, '2026-12-07', 'Cash')`)
   await as(TEACHER, `update fees set amount = 1000 where id = '${FEE_MAYA}'`)
   await assert.rejects(as(TEACHER, `insert into fees (student_id, month, amount, due_on) values ('${MAYA}', '2026-12', 1500, '2026-12-10')`), /unique/)
   await assert.rejects(as(TEACHER, `insert into payments (fee_id, amount, paid_on, method) values ('${FEE_MAYA}', -5, '2026-12-07', 'Cash')`), /check/)
+})
+
+test('the first teacher became the owner, and each grade became a class', async () => {
+  assert.deepEqual(await rows(TEACHER, 'select user_id from teachers where is_owner'), [{ user_id: TEACHER }])
+  const classes = await rows(TEACHER, `select name, (select count(*)::int from class_students where class_id = id) as n from classes order by 1`)
+  assert.deepEqual(classes, [{ name: 'English', n: 1 }, { name: 'Grade 2', n: 2 }, { name: 'Grade 3', n: 0 }, { name: 'Grade 4', n: 1 }])
+})
+
+test("a teacher sees only their own classes, students, tasks, results and photos", async () => {
+  assert.deepEqual((await rows(PRIYA, 'select name from classes')).map((r) => r.name), ['English'])
+  assert.deepEqual((await rows(PRIYA, 'select first_name from students')).map((r) => r.first_name), ['Sara'])
+  assert.deepEqual((await rows(PRIYA, 'select class_id from class_students')).map((r) => r.class_id), [ENGLISH])
+  assert.deepEqual((await rows(PRIYA, 'select id from tasks')).map((r) => r.id), [ENGLISH_HW])
+  assert.deepEqual((await rows(PRIYA, 'select task_id from results')).map((r) => r.task_id), [ENGLISH_HW])
+  assert.deepEqual((await rows(PRIYA, 'select name from storage.objects')).map((r) => r.name), [`${SARA}/${ENGLISH_HW}.jpg`])
+  assert.deepEqual((await rows(PRIYA, 'select name from teachers')).map((r) => r.name), ['Priya'])
+})
+
+test('a teacher sees no fees and no parent emails', async () => {
+  for (const t of ['fee_rates', 'fees', 'payments', 'guardians'])
+    assert.equal((await rows(PRIYA, `select * from ${t}`)).length, 0, t)
+})
+
+test('a teacher sets and marks work for their own classes only', async () => {
+  const add = (classId) => `insert into tasks (kind, class_id, subject, topic, title, due_on, content) values ('quiz', '${classId}', 'English', 't', 't', current_date, '{}')`
+  const [{ id: grade2 }] = await rows(TEACHER, `select id from classes where name = 'Grade 2'`)
+  await as(PRIYA, add(ENGLISH))
+  await refused(PRIYA, add(grade2))
+  await refused(PRIYA, `update tasks set class_id = '${grade2}'`)
+  assert.equal((await as(PRIYA, `update results set status = 'checked', stars = 3`)).affectedRows, 1)
+  assert.equal((await as(PRIYA, `delete from tasks where id = '${QUIZ2}'`)).affectedRows, 0)
+})
+
+test('a teacher cannot change teachers, classes or students, or become the owner', async () => {
+  await refused(PRIYA, `insert into classes (name, teacher_id) values ('Mine', '${PRIYA}')`)
+  await refused(PRIYA, `insert into class_students values ('${ENGLISH}', '${MAYA}')`)
+  await refused(PRIYA, `insert into students (first_name, grade, avatar, pin) values ('X', 2, 'x', '1234')`)
+  await refused(PRIYA, 'update teachers set is_owner = true')
+  await assert.rejects(as(PRIYA, `select add_teacher('X', 'new@example.com')`), /Only the owner/)
+  for (const change of [`update classes set teacher_id = '${PRIYA}'`, `update students set pin = '0000'`, 'delete from classes', 'delete from class_students', 'delete from students', 'delete from teachers'])
+    assert.equal((await as(PRIYA, change)).affectedRows, 0, change)
+})
+
+test('the owner adds and removes teachers, who then lose all access', async () => {
+  const add = (email) => `select add_teacher('New', '${email}') as ok`
+  assert.equal((await rows(TEACHER, add('nobody@example.com')))[0].ok, false)
+  assert.equal((await rows(TEACHER, add('c@example.com')))[0].ok, false)
+  assert.equal((await as(TEACHER, add(' new@example.com '), { keep: true })).rows[0].ok, true)
+  assert.equal((await rows(NEW_TEACHER, 'select * from students')).length, 0)
+  await assert.rejects(as(TEACHER, `delete from teachers where user_id = '${PRIYA}'`), /foreign key/)
+  assert.equal((await as(TEACHER, `delete from teachers where user_id = '${TEACHER}'`)).affectedRows, 0)
+  assert.equal((await as(TEACHER, `delete from teachers where user_id = '${NEW_TEACHER}'`, { keep: true })).affectedRows, 1)
+  // Moving the class to the owner takes it away from Priya at once.
+  await as(TEACHER, `update classes set teacher_id = '${TEACHER}' where id = '${ENGLISH}'`, { keep: true })
+  for (const t of ['students', 'tasks', 'results', 'storage.objects'])
+    assert.equal((await rows(PRIYA, `select * from ${t}`)).length, 0, t)
 })

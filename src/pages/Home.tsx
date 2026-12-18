@@ -19,7 +19,7 @@ export function Home() {
   }
 
   if (!isDemo && !role) return <SignIn />
-  if (!isDemo && role === 'teacher') return <Navigate to="/teacher" replace />
+  if (!isDemo && (role === 'teacher' || role === 'owner')) return <Navigate to="/teacher" replace />
 
   return (
     <main className="page home sunny">
@@ -34,8 +34,13 @@ export function Home() {
           <span className="plate"><strong>Parent</strong><span>See how my child is doing</span></span>
         </button>
         {isDemo && (
+          <button className="book maths owner door" onClick={() => open('/teacher', 'owner')}>
+            <span className="plate"><strong>Owner</strong><span>See every class and teacher</span></span>
+          </button>
+        )}
+        {isDemo && (
           <button className="book english door" onClick={() => open('/teacher', 'teacher')}>
-            <span className="plate"><strong>Teacher</strong><span>Set work and check homework</span></span>
+            <span className="plate"><strong>Teacher</strong><span>Set work for my own classes</span></span>
           </button>
         )}
       </div>

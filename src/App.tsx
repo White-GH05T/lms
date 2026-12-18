@@ -11,8 +11,9 @@ import { TaskPage } from './pages/TaskPage'
 import { Teacher } from './pages/Teacher'
 import { Today } from './pages/Today'
 
-function Only({ role, children }: { role: Role; children: ReactNode }) {
-  return useStore().role === role ? children : <Navigate to="/" replace />
+function Only({ role, children }: { role: Role[]; children: ReactNode }) {
+  const mine = useStore().role
+  return mine && role.includes(mine) ? children : <Navigate to="/" replace />
 }
 
 export function App() {
@@ -27,11 +28,11 @@ export function App() {
       )}
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/student" element={<Only role="family"><Picker /></Only>} />
-        <Route path="/student/:studentId" element={<Only role="family"><Today /></Only>} />
-        <Route path="/student/:studentId/:taskId" element={<Only role="family"><TaskPage /></Only>} />
-        <Route path="/parent" element={<Only role="family"><Parent /></Only>} />
-        <Route path="/teacher/*" element={<Only role="teacher"><Teacher /></Only>} />
+        <Route path="/student" element={<Only role={['family']}><Picker /></Only>} />
+        <Route path="/student/:studentId" element={<Only role={['family']}><Today /></Only>} />
+        <Route path="/student/:studentId/:taskId" element={<Only role={['family']}><TaskPage /></Only>} />
+        <Route path="/parent" element={<Only role={['family']}><Parent /></Only>} />
+        <Route path="/teacher/*" element={<Only role={['teacher', 'owner']}><Teacher /></Only>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

@@ -7,46 +7,11 @@ import {
 } from '../lib/fees'
 import { useStore } from '../lib/store'
 import { METHODS, type FeeData, type Payment, type Student } from '../lib/types'
+import { useSave } from '../lib/useSave'
 import { FeeTag } from './Parent'
 
-const NOT_SAVED = 'This did not save. Check your internet connection and try again.'
-
-/** Runs a change, reloads the data, and keeps track of what to tell the teacher. */
-function useSave() {
-  const { refresh } = useStore()
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState('')
-  async function save(change: () => Promise<void>) {
-    setBusy(true)
-    setProblem('')
-    try {
-      await change()
-      await refresh()
-      return true
-    } catch {
-      setProblem(NOT_SAVED)
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, problem, setProblem, save }
-}
-
 export function Fees() {
-  const { money: feeData } = useStore().data
-  if (!feeData)
-    return (
-      <>
-        <h1>Fees need one more setup step</h1>
-        <p>In Supabase, open SQL Editor, paste in the file supabase/fees.sql and run it once. Then refresh this page.</p>
-      </>
-    )
-  return <FeePages data={feeData} />
-}
-
-function FeePages({ data }: { data: FeeData }) {
-  const { students: all } = useStore().data
+  const { students: all, money: data } = useStore().data
   const [month, setMonth] = useState(thisMonth)
   const [openId, setOpenId] = useState<string | null>(null)
   const [reminder, setReminder] = useState<{ student: Student; text: string; copied: boolean } | null>(null)

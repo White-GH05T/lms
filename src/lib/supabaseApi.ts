@@ -1,33 +1,18 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Api, Fee, FeeData, FeeRate, Payment, Result, Student, Task } from './types'
+import type { Api, Class, Fee, FeeRate, Payment, Result, Student, Task, Teacher } from './types'
 
 const PAGE = 1000 // Supabase returns at most this many rows per request.
 
 export function createSupabaseApi(url: string, key: string): Api {
   const db = createClient(url, key)
 
-  async function all<T>(table: string, key = 'id'): Promise<T[]> {
+  async function all<T>(table: string, key = 'id', key2 = key): Promise<T[]> {
     const rows: T[] = []
     for (;;) {
-      const { data, error } = await db.from(table).select('*').order(key).range(rows.length, rows.length + PAGE - 1)
+      const { data, error } = await db.from(table).select('*').order(key).order(key2).range(rows.length, rows.length + PAGE - 1)
       if (error) throw error
       rows.push(...(data as T[]))
       if (data.length < PAGE) return rows
-    }
-  }
-
-  async function money(): Promise<FeeData | null> {
-    try {
-      const [rates, fees, payments] = await Promise.all([
-        all<FeeRate>('fee_rates', 'student_id'),
-        all<Fee>('fees'),
-        all<Payment>('payments'),
-      ])
-      return { rates, fees, payments }
-    } catch (e) {
-      // The fee tables don't exist yet. Everything else should still work.
-      if ((e as { code?: string }).code === 'PGRST205') return null
-      throw e
     }
   }
 
@@ -35,9 +20,9 @@ export function createSupabaseApi(url: string, key: string): Api {
     async role() {
       const { data } = await db.auth.getSession()
       if (!data.session) return null
-      const { data: rows, error } = await db.from('teachers').select('user_id')
+      const { data: rows, error } = await db.from('teachers').select('is_owner').eq('user_id', data.session.user.id)
       if (error) throw error
-      return rows.length ? 'teacher' : 'family'
+      return !rows.length ? 'family' : rows[0].is_owner ? 'owner' : 'teacher'
     },
     async signIn(email, password) {
       const { error } = await db.auth.signInWithPassword({ email, password })
@@ -48,13 +33,22 @@ export function createSupabaseApi(url: string, key: string): Api {
       if (error) throw error
     },
     async load() {
-      const [students, tasks, results, feeData] = await Promise.all([
+      const [teachers, classes, places, students, tasks, results, rates, fees, payments] = await Promise.all([
+        all<Teacher>('teachers', 'user_id'),
+        all<Omit<Class, 'student_ids'>>('classes'),
+        all<{ class_id: string; student_id: string }>('class_students', 'class_id', 'student_id'),
         all<Student>('students'),
         all<Task>('tasks'),
         all<Result>('results'),
-        money(),
+        all<FeeRate>('fee_rates', 'student_id'),
+        all<Fee>('fees'),
+        all<Payment>('payments'),
       ])
-      return { students, tasks, results, money: feeData }
+      return {
+        teachers, students, tasks, results,
+        classes: classes.map((c) => ({ ...c, student_ids: places.filter((p) => p.class_id === c.id).map((p) => p.student_id) })),
+        money: { rates, fees, payments },
+      }
     },
     async handIn({ task, student, score, total, photo }) {
       if (photo) {
@@ -92,19 +86,46 @@ export function createSupabaseApi(url: string, key: string): Api {
       const { error } = await db.from('tasks').insert(task)
       if (error) throw error
     },
-    async addStudent(student, parentEmails) {
+    async addStudent(student, parentEmails, classIds) {
       const id = crypto.randomUUID()
       const { error } = await db.from('students').insert({ ...student, id })
       if (error) throw error
-      if (!parentEmails.length) return
-      const { error: linkError } = await db
-        .from('guardians')
-        .insert(parentEmails.map((email) => ({ student_id: id, email: email.toLowerCase() })))
+      const links = [
+        parentEmails.length && db.from('guardians').insert(parentEmails.map((email) => ({ student_id: id, email: email.toLowerCase() }))),
+        classIds.length && db.from('class_students').insert(classIds.map((class_id) => ({ class_id, student_id: id }))),
+      ].filter((x) => x !== 0)
+      const linkError = (await Promise.all(links)).find((r) => r.error)?.error
       if (linkError) {
         // Don't leave a half-added student behind.
         await db.from('students').delete().eq('id', id)
         throw linkError
       }
+    },
+    async saveClass({ student_ids, ...c }) {
+      const { error } = await db.from('classes').upsert(c)
+      if (error) throw error
+      const { data: old, error: readError } = await db.from('class_students').select('student_id').eq('class_id', c.id)
+      if (readError) throw readError
+      const before = old.map((x) => x.student_id as string)
+      const joined = student_ids.filter((id) => !before.includes(id))
+      const left = before.filter((id) => !student_ids.includes(id))
+      if (joined.length) {
+        const { error } = await db.from('class_students').insert(joined.map((student_id) => ({ class_id: c.id, student_id })))
+        if (error) throw error
+      }
+      if (left.length) {
+        const { error } = await db.from('class_students').delete().eq('class_id', c.id).in('student_id', left)
+        if (error) throw error
+      }
+    },
+    async addTeacher(name, email) {
+      const { data, error } = await db.rpc('add_teacher', { p_name: name, p_email: email })
+      if (error) throw error
+      return data as boolean
+    },
+    async removeTeacher(userId) {
+      const { error } = await db.from('teachers').delete().eq('user_id', userId)
+      if (error) throw error
     },
     async setRates(rates) {
       const { error } = await db.from('fee_rates').upsert(rates)

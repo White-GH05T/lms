@@ -18,19 +18,21 @@ To use your own name, change `src/config.ts` and the `<title>` in `index.html`.
 The demo is replaced by real sign-ins as soon as both keys below are set.
 
 1. Create a project at supabase.com. Pick the region nearest your students.
-2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql`, which adds fees and payments.
+2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments) and `supabase/teachers.sql` (classes, and a separate view for each teacher), in that order.
 3. In the **Authentication** settings, turn off new user sign-ups and leave email confirmation on. Only people you add can then get in.
 4. In **Authentication > Users**, add yourself with an email and password, and mark the email as confirmed. Copy your user ID.
-5. In **SQL Editor**, make yourself the teacher:
-   `insert into teachers values ('your-user-id');`
+5. In **SQL Editor**, make yourself the owner:
+   `insert into teachers (user_id, name, is_owner) values ('your-user-id', 'Your name', true);`
 6. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable (anon) key. Never use the secret or service_role key here.
 7. Restart `npm run dev` and sign in.
 
+For each teacher: add them in **Authentication > Users** the same way, then add them on the app's **Classes and teachers** page with the same email and give them a class. They see only the students and work in their own classes. They don't see fees or parent emails. Only the owner can add teachers, classes and students.
+
 For each family: add the parent in **Authentication > Users** the same way, then add their child on the app's **Students** page using the same email. The email is what links them, so check the spelling.
 
-## Put it online free
+## Put it online
 
-Cloudflare Pages: build command `npm run build`, output folder `dist`, and add the two `VITE_SUPABASE_...` values as environment variables.
+Run `npm run build` with `.env.local` filled in, then upload everything inside `dist` (including the hidden `.htaccess` file) to the site's `public_html` folder on Hostinger. Pushing to GitHub does not update the site.
 
 ## Before real children use it
 
@@ -38,6 +40,7 @@ Cloudflare Pages: build command `npm run build`, output folder `dist`, and add t
 - Sign in as two different test parents and confirm that neither sees the other's child.
 - Export the database regularly. The free plan has no automatic backups.
 - Delete old homework photos each term in **Storage > homework**.
+- If a teacher leaves, give their classes to someone else and remove them on **Classes and teachers**. Then delete their user in **Authentication > Users**.
 - If a family leaves, delete the child's row in `students` (this also removes their results, fees and payments, so export those first if you need them for your accounts), their folder in **Storage > homework**, and the parent's user.
 
 ## Good to know
