@@ -144,7 +144,7 @@ const money: FeeData = {
   ],
 }
 
-export const seed = (): Data => structuredClone({ teachers, classes, students, tasks, results, money })
+export const seed = (): Data => structuredClone({ me: null, teachers, classes, students, tasks, results, money })
 
 const sheet = (body: string) =>
   'data:image/svg+xml,' + encodeURIComponent(

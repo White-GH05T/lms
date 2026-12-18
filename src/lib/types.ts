@@ -15,7 +15,7 @@ export interface Student {
 export interface Teacher {
   user_id: string
   name: string
-  /** The owner sees the whole tuition. Other teachers see only their own classes. */
+  /** An owner sees the whole tuition. Other teachers see only their own classes. */
   is_owner: boolean
 }
 
@@ -97,6 +97,8 @@ export interface FeeData {
 }
 
 export interface Data {
+  /** The signed-in teacher's own id. */
+  me: string | null
   teachers: Teacher[]
   classes: Class[]
   students: Student[]

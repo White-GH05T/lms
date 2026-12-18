@@ -39,6 +39,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       if (error) throw error
     },
     async load() {
+      const { data: auth } = await db.auth.getSession()
       const [teachers, classes, places, students, tasks, results, rates, fees, payments] = await Promise.all([
         all<Teacher>('teachers', 'user_id'),
         all<Omit<Class, 'student_ids'>>('classes'),
@@ -51,6 +52,7 @@ export function createSupabaseApi(url: string, key: string): Api {
         all<Payment>('payments'),
       ])
       return {
+        me: auth.session?.user.id ?? null,
         teachers, students, tasks, results,
         classes: classes.map((c) => ({ ...c, student_ids: places.filter((p) => p.class_id === c.id).map((p) => p.student_id) })),
         money: { rates, fees, payments },

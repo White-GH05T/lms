@@ -11,7 +11,7 @@ interface Store {
   refresh: () => Promise<void>
 }
 const EMPTY: Data = {
-  teachers: [], classes: [], students: [], tasks: [], results: [], money: { rates: [], fees: [], payments: [] },
+  me: null, teachers: [], classes: [], students: [], tasks: [], results: [], money: { rates: [], fees: [], payments: [] },
 }
 const Context = createContext<Store | null>(null)
 

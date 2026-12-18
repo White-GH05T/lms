@@ -2,7 +2,8 @@
 -- Run once in the Supabase SQL Editor, after schema.sql and fees.sql.
 --
 -- Who can do what from now on:
---   Owner    everything: teachers, classes, students, fees and all work
+--   Owner    everything: teachers, classes, students, fees and all work.
+--            There can be more than one.
 --   Teacher  sees the students in their own classes, and sets and checks work
 --            for those classes. Nothing from other teachers, no fees and no
 --            parent emails.
@@ -28,7 +29,6 @@ update public.teachers set is_owner = true where user_id = (
   select t.user_id from public.teachers t join auth.users u on u.id = t.user_id
   order by u.created_at limit 1
 );
-create unique index one_owner on public.teachers (is_owner) where is_owner;
 
 -- A class has one teacher. A teacher can't be removed while they still have one.
 create table public.classes (
@@ -228,6 +228,8 @@ grant execute on function public.add_teacher(text, text) to authenticated;
 
 commit;
 
--- Check the result: exactly one row should say is_owner = true, and it should be you.
+-- Check the result: your row should say is_owner = true. To make someone else an owner too:
+--   update public.teachers set is_owner = true
+--   where user_id = (select id from auth.users where email = 'their@email.com');
 select u.email, t.name, t.is_owner
 from public.teachers t join auth.users u on u.id = t.user_id;

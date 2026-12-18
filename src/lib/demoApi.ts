@@ -36,10 +36,11 @@ export const demoApi: Api = {
   async load() {
     const { photos: _, ...data } = read()
     const role = sessionStorage.getItem(KEY)
-    if (role === 'owner') return data
+    if (role === 'owner') return { ...data, me: 'owner' }
     if (role === 'teacher')
       return {
         ...forTeacher(data, DEMO_TEACHER),
+        me: DEMO_TEACHER,
         teachers: data.teachers.filter((t) => t.user_id === DEMO_TEACHER),
         money: { rates: [], fees: [], payments: [] },
       }
@@ -49,6 +50,7 @@ export const demoApi: Api = {
       .filter((c) => c.student_ids.length)
     const fees = money.fees.filter((f) => DEMO_FAMILY.includes(f.student_id))
     return {
+      me: null,
       teachers: [],
       classes,
       students: students.filter((s) => DEMO_FAMILY.includes(s.id)),

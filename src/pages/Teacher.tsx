@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { Logo, Photo } from '../components'
 import { api } from '../lib/api'
-import { byName, classesOf, classFor, classLabel, forTeacher, teacherName } from '../lib/classes'
+import { byName, classesOf, classFor, classLabel, forTeacher } from '../lib/classes'
 import { dayName } from '../lib/dates'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { OnlyTeacher, useStore } from '../lib/store'
@@ -34,7 +34,7 @@ export function Teacher() {
         <label className="view">Show
           <select value={shown} onChange={(e) => setView(e.target.value)}>
             <option value="">Every teacher</option>
-            {data.teachers.map((t) => <option key={t.user_id} value={t.user_id}>{t.is_owner ? 'My classes' : teacherName(t)}</option>)}
+            {data.teachers.map((t) => <option key={t.user_id} value={t.user_id}>{t.user_id === data.me ? 'My classes' : t.name}</option>)}
           </select>
         </label>
       )}

@@ -248,6 +248,19 @@ test('the owner deletes a student or a class with everything that belongs to it'
     { students: 3, sara: 1, english: 0, places: 1, emails: 2, fees: 1, payments: 1 })
 })
 
+test('a second owner sees everything, and neither owner can be removed from the app', async () => {
+  await db.exec(`update teachers set is_owner = true where user_id = '${PRIYA}'`)
+  try {
+    for (const t of ['students', 'classes', 'tasks', 'results', 'fees', 'payments', 'guardians', 'teachers'])
+      assert.deepEqual((await rows(PRIYA, `select * from ${t}`)).length, (await rows(TEACHER, `select * from ${t}`)).length, t)
+    assert.equal((await rows(PRIYA, 'select * from students')).length, 3)
+    assert.equal((await as(PRIYA, `delete from teachers where user_id = '${TEACHER}'`)).affectedRows, 0)
+    assert.equal((await as(TEACHER, `delete from teachers where user_id = '${PRIYA}'`)).affectedRows, 0)
+  } finally {
+    await db.exec(`update teachers set is_owner = false where user_id = '${PRIYA}'`)
+  }
+})
+
 test('the owner adds and removes teachers, who then lose all access', async () => {
   const add = (email) => `select add_teacher('New', '${email}') as ok`
   assert.equal((await rows(TEACHER, add('nobody@example.com')))[0].ok, false)

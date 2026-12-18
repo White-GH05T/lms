@@ -4,11 +4,10 @@ export const classesOf = (data: Data, student: Student) => data.classes.filter((
 export const classFor = (data: Data, task: Task) => data.classes.find((c) => c.id === task.class_id)
 export const byName = <T extends { name: string }>(list: T[]) => [...list].sort((a, b) => a.name.localeCompare(b.name))
 
-/** Only the owner ever sees other teachers, so the owner's own row reads "You". */
-export const teacherName = (t?: Teacher) => (!t ? '' : t.is_owner ? 'You' : t.name)
+export const teacherName = (data: Data, t?: Teacher) => (!t ? '' : t.user_id === data.me ? 'You' : t.name)
 export const classLabel = (data: Data, c: Class) => {
   const teacher = data.teachers.find((t) => t.user_id === c.teacher_id)
-  return teacher && !teacher.is_owner && data.teachers.length > 1 ? `${c.name} (${teacher.name})` : c.name
+  return teacher && teacher.user_id !== data.me ? `${c.name} (${teacher.name})` : c.name
 }
 
 /** One teacher's classes, with only the students, tasks and results that belong to them. */

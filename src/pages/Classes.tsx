@@ -10,7 +10,6 @@ export function Classes() {
   const { data } = useStore()
   const [editing, setEditing] = useState<Class | null>(null)
   const [deleting, setDeleting] = useState<Class | null>(null)
-  const owner = data.teachers.find((t) => t.is_owner)!
   const classes = byName(data.classes)
 
   function lostWith(c: Class) {
@@ -23,7 +22,7 @@ export function Classes() {
     <>
       <div className="title-row">
         <h1>Classes</h1>
-        <button className="button" onClick={() => { setDeleting(null); setEditing({ id: crypto.randomUUID(), name: '', teacher_id: owner.user_id, student_ids: [] }) }}>Add a class</button>
+        <button className="button" onClick={() => { setDeleting(null); setEditing({ id: crypto.randomUUID(), name: '', teacher_id: data.me!, student_ids: [] }) }}>Add a class</button>
       </div>
       {editing && <ClassForm key={editing.id} start={editing} onClose={() => setEditing(null)} />}
       {deleting && <ConfirmDelete key={deleting.id} name={deleting.name} lost={lostWith(deleting)} change={() => api.removeClass(deleting.id)} onClose={() => setDeleting(null)} />}
@@ -35,7 +34,7 @@ export function Classes() {
               {classes.map((c) => (
                 <tr key={c.id}>
                   <th scope="row">{c.name}</th>
-                  <td>{teacherName(data.teachers.find((t) => t.user_id === c.teacher_id))}</td>
+                  <td>{teacherName(data, data.teachers.find((t) => t.user_id === c.teacher_id))}</td>
                   <td>{data.students.filter((s) => c.student_ids.includes(s.id)).map((s) => s.first_name).sort().join(', ') || 'None yet'}</td>
                   <td><button className="link" aria-label={`Change ${c.name}`} onClick={() => { setDeleting(null); setEditing(c); scrollTo(0, 0) }}>Change</button>{' '}<button className="link" aria-label={`Delete ${c.name}`} onClick={() => { setEditing(null); setDeleting(c) }}>Delete</button></td>
                 </tr>
@@ -69,7 +68,7 @@ function ClassForm({ start, onClose }: { start: Class; onClose: () => void }) {
         <label>Class name<input name="name" required pattern=".*\S.*" maxLength={60} defaultValue={start.name} placeholder="Maths, grade 4" autoComplete="off" /></label>
         <label>Teacher
           <select name="teacher" defaultValue={start.teacher_id}>
-            {data.teachers.map((t) => <option key={t.user_id} value={t.user_id}>{teacherName(t)}</option>)}
+            {data.teachers.map((t) => <option key={t.user_id} value={t.user_id}>{teacherName(data, t)}</option>)}
           </select>
         </label>
       </div>
@@ -99,7 +98,7 @@ function Teachers() {
   const { busy, problem, setProblem, save } = useSave()
   const [removing, setRemoving] = useState<string | null>(null)
   const [added, setAdded] = useState('')
-  const teachers = [...data.teachers].sort((a, b) => Number(b.is_owner) - Number(a.is_owner) || a.name.localeCompare(b.name))
+  const teachers = [...data.teachers].sort((a, b) => Number(b.user_id === data.me) - Number(a.user_id === data.me) || Number(b.is_owner) - Number(a.is_owner) || a.name.localeCompare(b.name))
   const classNames = (t: Teacher) => byName(data.classes.filter((c) => c.teacher_id === t.user_id)).map((c) => c.name).join('; ')
 
   async function add(e: FormEvent<HTMLFormElement>) {
@@ -121,8 +120,8 @@ function Teachers() {
       <ul className="rows">
         {teachers.map((t) => (
           <li key={t.user_id}>
-            <div><strong>{teacherName(t)}</strong><span>{classNames(t) || 'No classes yet'}</span></div>
-            {t.is_owner ? <span>Sees everything</span>
+            <div><strong>{teacherName(data, t)}</strong><span>{classNames(t) || 'No classes yet'}</span></div>
+            {t.is_owner ? <span>Owner, sees everything</span>
               : classNames(t) ? <span className="quiet">To remove, first give their classes to someone else.</span>
               : removing === t.user_id ? (
                 <span>Remove {t.name}? <button className="link" disabled={busy} onClick={() => save(() => api.removeTeacher(t.user_id))}>Yes, remove</button>{' '}<button className="link" onClick={() => setRemoving(null)}>Keep</button></span>
