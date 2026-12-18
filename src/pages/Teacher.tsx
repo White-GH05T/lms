@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { Photo } from '../components'
-import { TUITION_NAME } from '../config'
+import { Logo, Photo } from '../components'
 import { api } from '../lib/api'
 import { dayName } from '../lib/dates'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
@@ -21,7 +20,7 @@ export function Teacher() {
   return (
     <div className="teacher">
       <header className="teacher-top">
-        <strong>{TUITION_NAME}</strong>
+        <Logo />
         <nav className="tabs" aria-label="Teacher">
           <NavLink to="/teacher" end>Overview</NavLink>
           <NavLink to="/teacher/homework">Check homework{waiting > 0 && ` (${waiting})`}</NavLink>
@@ -53,11 +52,13 @@ function Overview() {
 
   return (
     <>
+      <section className="summary">
       <h1>{waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'piece' : 'pieces'} of homework to check` : 'All homework is checked'}</h1>
       <p>
         {waiting.length > 0 && <Link className="button" to="homework">Check homework</Link>}{' '}
         <Link className="button light" to="work/new">Add a task</Link>
       </p>
+      </section>
       <h2>Students who may need help</h2>
       {needHelp.length === 0 ? <p>Nobody is behind right now.</p> : (
         <div className="scroll">
@@ -162,7 +163,7 @@ function Work() {
                 return (
                   <tr key={t.id}>
                     <th scope="row">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{t.grade}</td>
-                    <td>{t.subject}</td><td>{dayName(t.due_on)}</td><td>{done} of {group.length}</td>
+                    <td><span className={`tag ${t.subject.toLowerCase()}`}>{t.subject}</span></td><td>{dayName(t.due_on)}</td><td>{done} of {group.length}</td>
                   </tr>
                 )
               })}

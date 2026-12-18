@@ -40,6 +40,7 @@ export function Parent() {
       </nav>
 
       <section className="summary">
+        <span className="avatar" aria-hidden="true">{child.avatar}</span>
         <h1>
           {scores.length === 0 ? `${child.first_name} has not taken a quiz yet.`
             : well.length && practice.length ? `${child.first_name} is doing well in ${names(well)}, and needs practice in ${names(practice)}.`

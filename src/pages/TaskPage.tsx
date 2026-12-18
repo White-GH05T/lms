@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { ReadAloud, Stamp } from '../components'
+import { Confetti, ReadAloud, Stamp, Steps } from '../components'
 import { api } from '../lib/api'
 import { shrinkPhoto } from '../lib/photo'
 import { resultFor, starsFor } from '../lib/progress'
@@ -43,7 +43,7 @@ export function TaskPage() {
       <div className="leaf">
         {stamp ? (
           <div className="finish" role="status">
-            <Stamp stars={stamp.stars} big />
+            <div className="burst"><Confetti /><Stamp stars={stamp.stars} big /></div>
             <h2>Well done, {student.first_name}!</h2>
             <p className="lead">{stamp.message}</p>
             <Link className="button" to={back}>Back to my books</Link>
@@ -77,7 +77,7 @@ function Lesson({ task, finish }: PartProps) {
           src={`https://www.youtube-nocookie.com/embed/${task.content.video}?rel=0`}
         />
       )}
-      <p className="count">Page {at + 1} of {steps.length}</p>
+      <p className="count">Page {at + 1} of {steps.length}<Steps at={at} total={steps.length} /></p>
       <p className="big-text" aria-live="polite">{steps[at]}</p>
       <ReadAloud text={steps[at] ?? ''} />
       {state === 'failed' && <p className="problem" role="alert">{NOT_SENT}</p>}
@@ -128,7 +128,7 @@ function Quiz({ task, student, finish }: PartProps) {
 
   return (
     <>
-      <p className="count">Question {at + 1} of {questions.length}</p>
+      <p className="count">Question {at + 1} of {questions.length}<Steps at={at} total={questions.length} /></p>
       <h2 className="big-text">{q.prompt}</h2>
       <ReadAloud text={[q.prompt, ...(q.options ?? [])].join('. ')} />
       {q.options ? (

@@ -1,5 +1,5 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { Stamp } from '../components'
+import { KindIcon, Stamp } from '../components'
 import { dayName, isLate } from '../lib/dates'
 import { finished, resultFor, starsFor, toDo } from '../lib/progress'
 import { useStore } from '../lib/store'
@@ -22,7 +22,7 @@ export function Today() {
   }
 
   return (
-    <main className="page">
+    <main className="page sky">
       <header className="student-top">
         <span className="avatar" aria-hidden="true">{student.avatar}</span>
         <div>
@@ -38,7 +38,7 @@ export function Today() {
         {todo.map((t) => (
           <Link key={t.id} to={t.id} className={`book ${t.subject.toLowerCase()}`}>
             <span className="plate">
-              <span className="action">{t.subject} {t.kind}</span>
+              <span className="action"><KindIcon kind={t.kind} />{t.subject} {t.kind}</span>
               <strong>{t.title}</strong>
               <span>{when(t)}</span>
             </span>

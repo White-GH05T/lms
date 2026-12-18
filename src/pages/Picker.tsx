@@ -13,7 +13,7 @@ export function Picker() {
 
   if (chosen) return <Pin student={chosen} onBack={() => setChosen(null)} />
   return (
-    <main className="page home">
+    <main className="page home sky">
       <h1>Who are you?</h1>
       {students.length === 0 && <p>No children are linked to this account yet. Ask your teacher to add your email.</p>}
       <div className="faces">
@@ -49,7 +49,7 @@ function Pin({ student, onBack }: { student: Student; onBack: () => void }) {
 
   return (
     <main
-      className="page home"
+      className="page home sky"
       onKeyDown={(e) => {
         if (/^\d$/.test(e.key)) press(e.key)
         if (e.key === 'Backspace') setPin(pin.slice(0, -1))
