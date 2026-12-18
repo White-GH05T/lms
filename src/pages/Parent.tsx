@@ -6,7 +6,7 @@ import { dayName, isLate } from '../lib/dates'
 import { finished, goingWell, needsPractice, resultFor, starsFor, toDo, topicScores, type TopicScore } from '../lib/progress'
 import { billStatus, billsFor, money, monthName, totalLeft, unpaid } from '../lib/fees'
 import { useStore } from '../lib/store'
-import type { FeeData, Student } from '../lib/types'
+import { subjectClass, type FeeData, type Student } from '../lib/types'
 
 const names = (list: TopicScore[]) => list.map((t) => t.topic.toLowerCase()).join(', ')
 
@@ -67,7 +67,7 @@ export function Parent() {
             {todo.map((t) => {
               const note = resultFor(data, child, t)?.feedback
               return (
-                <li key={t.id} className={t.subject.toLowerCase()}>
+                <li key={t.id} className={subjectClass(t.subject)}>
                   <div><strong>{t.title}</strong><span>{t.subject} {t.kind}</span>{note && <span>Teacher’s note: {note}</span>}</div>
                   <span className={isLate(t.due_on) ? 'late' : ''}>{isLate(t.due_on) ? 'Was due' : 'Due'} {dayName(t.due_on)}</span>
                 </li>
@@ -90,7 +90,7 @@ export function Parent() {
         {done.length === 0 && <p>Finished work and the teacher’s comments appear here.</p>}
         <ul className="rows">
           {done.map(({ task, result }) => (
-            <li key={task.id} className={task.subject.toLowerCase()}>
+            <li key={task.id} className={subjectClass(task.subject)}>
               <div>
                 <strong>{task.title}</strong>
                 <span>{task.subject} {task.kind}{result.total ? `, ${result.score} out of ${result.total}` : ''}</span>
@@ -139,7 +139,7 @@ export function TopicBars({ scores }: { scores: TopicScore[] }) {
   return (
     <ul className="bars">
       {scores.map((t) => (
-        <li key={t.subject + t.topic} className={t.subject.toLowerCase()}>
+        <li key={t.subject + t.topic} className={subjectClass(t.subject)}>
           <span>{t.topic} <small>{t.subject}</small></span>
           <span className="bar" aria-hidden="true"><span style={{ width: `${t.percent}%` }} /></span>
           <strong>{t.percent}%</strong>

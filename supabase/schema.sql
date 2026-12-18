@@ -38,7 +38,7 @@ create table public.tasks (
   id uuid primary key default gen_random_uuid(),
   kind text not null check (kind in ('lesson', 'quiz', 'homework')),
   grade int not null check (grade between 1 and 12),
-  subject text not null check (subject in ('Maths', 'English', 'Science')),
+  subject text not null check (subject in ('Maths', 'English', 'Tamil', 'Science', 'Social Science')),
   topic text not null,
   title text not null,
   due_on date not null,

@@ -17,6 +17,7 @@ const teachers: Teacher[] = [
 const classes: Class[] = [
   { id: 'maths2', name: 'Maths and Science, grade 2', teacher_id: 'owner', student_ids: ['maya', 'amina', 'leo'] },
   { id: 'maths4', name: 'Maths and Science, grade 4', teacher_id: 'owner', student_ids: ['daniel', 'sara', 'rohan'] },
+  { id: 'tamil', name: 'Tamil and Social Science', teacher_id: 'owner', student_ids: ['maya', 'daniel', 'amina'] },
   { id: 'english2', name: 'English, grade 2', teacher_id: DEMO_TEACHER, student_ids: ['maya', 'amina', 'leo'] },
   { id: 'english4', name: 'English, grade 4', teacher_id: DEMO_TEACHER, student_ids: ['daniel', 'sara'] },
 ]
@@ -101,6 +102,17 @@ const tasks: Task[] = [
     content: { questions: [
       { prompt: 'What makes sea water rise into the air?', options: ['Heat from the sun', 'Fish', 'The moon'], answer: 'Heat from the sun' },
       { prompt: 'What are clouds made of?', options: ['Smoke', 'Tiny drops of water', 'Cotton'], answer: 'Tiny drops of water' },
+    ] },
+  },
+  {
+    id: 't11', kind: 'lesson', class_id: 'tamil', subject: 'Tamil', topic: 'Letters', title: 'உயிர் எழுத்துகள்', due_on: addDays(1),
+    content: { steps: ['அ - அம்மா (mother)', 'ஆ - ஆடு (goat)', 'இ - இலை (leaf)'] },
+  },
+  {
+    id: 't12', kind: 'quiz', class_id: 'tamil', subject: 'Social Science', topic: 'Maps', title: 'Finding your way', due_on: addDays(3),
+    content: { questions: [
+      { prompt: 'Where does the sun rise?', options: ['East', 'West', 'North'], answer: 'East' },
+      { prompt: 'What shows you where places are?', options: ['A map', 'A clock', 'A ruler'], answer: 'A map' },
     ] },
   },
 ]

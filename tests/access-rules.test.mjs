@@ -219,6 +219,15 @@ test('a teacher sets and marks work for their own classes only', async () => {
   assert.equal((await as(PRIYA, `delete from tasks where id = '${QUIZ2}'`)).affectedRows, 0)
 })
 
+test('work can be set for every subject the app offers, and no others', async () => {
+  const types = await readFile(new URL('../src/lib/types.ts', import.meta.url), 'utf8')
+  const subjects = [...types.match(/SUBJECTS = \[(.*?)\]/)[1].matchAll(/'(.*?)'/g)].map((m) => m[1])
+  assert.ok(subjects.includes('Tamil') && subjects.includes('Social Science'))
+  const add = (subject) => `insert into tasks (kind, class_id, subject, topic, title, due_on, content) values ('quiz', '${ENGLISH}', '${subject}', 't', 't', current_date, '{}')`
+  for (const s of subjects) await as(PRIYA, add(s))
+  await assert.rejects(as(PRIYA, add('Cooking')), /check/)
+})
+
 test('a teacher cannot change teachers, classes or students, or become the owner', async () => {
   await refused(PRIYA, `insert into classes (name, teacher_id) values ('Mine', '${PRIYA}')`)
   await refused(PRIYA, `insert into class_students values ('${ENGLISH}', '${MAYA}')`)

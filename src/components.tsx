@@ -65,13 +65,25 @@ export function ReadAloud({ text }: { text: string }) {
     setSpeaking(false)
     return () => window.speechSynthesis?.cancel()
   }, [text])
-  if (!('speechSynthesis' in window)) return null
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return
+    const update = () => setVoices(speechSynthesis.getVoices())
+    update()
+    speechSynthesis.addEventListener('voiceschanged', update)
+    return () => speechSynthesis.removeEventListener('voiceschanged', update)
+  }, [])
+  const tamil = /[\u0b80-\u0bff]/.test(text)
+  const voice = voices.find((v) => v.lang.toLowerCase().startsWith('ta'))
+  // Without a Tamil voice on the device, the button would stay silent.
+  if (!('speechSynthesis' in window) || (tamil && !voice)) return null
 
   function toggle() {
     speechSynthesis.cancel()
     if (speaking) return setSpeaking(false)
     const speech = new SpeechSynthesisUtterance(text)
-    speech.lang = 'en-GB'
+    speech.lang = tamil ? 'ta-IN' : 'en-GB'
+    if (tamil && voice) speech.voice = voice
     speech.rate = 0.85
     speech.onend = speech.onerror = () => setSpeaking(false)
     speechSynthesis.speak(speech)

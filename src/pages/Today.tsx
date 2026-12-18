@@ -3,7 +3,7 @@ import { KindIcon, Stamp } from '../components'
 import { dayName, isLate } from '../lib/dates'
 import { finished, resultFor, starsFor, toDo } from '../lib/progress'
 import { useStore } from '../lib/store'
-import type { Task } from '../lib/types'
+import { subjectClass, type Task } from '../lib/types'
 import { isOpen } from './Picker'
 
 export function Today() {
@@ -36,7 +36,7 @@ export function Today() {
 
       <div className="shelf">
         {todo.map((t) => (
-          <Link key={t.id} to={t.id} className={`book ${t.subject.toLowerCase()}`}>
+          <Link key={t.id} to={t.id} className={`book ${subjectClass(t.subject)}`}>
             <span className="plate">
               <span className="action"><KindIcon kind={t.kind} />{t.subject} {t.kind}</span>
               <strong>{t.title}</strong>
@@ -51,7 +51,7 @@ export function Today() {
           <h2>Finished books</h2>
           <ul className="shelf small">
             {done.map(({ task, result }) => (
-              <li key={task.id} className={`book ${task.subject.toLowerCase()}`}>
+              <li key={task.id} className={`book ${subjectClass(task.subject)}`}>
                 <span className="plate">
                   <strong>{task.title}</strong>
                   <span>{result.feedback ?? (result.status === 'submitted' ? 'Your teacher will check it soon' : task.subject)}</span>

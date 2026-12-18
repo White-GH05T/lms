@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { shrinkPhoto } from '../lib/photo'
 import { resultFor, starsFor } from '../lib/progress'
 import { useStore } from '../lib/store'
-import type { HandIn, Question, Student, Task } from '../lib/types'
+import { subjectClass, type HandIn, type Question, type Student, type Task } from '../lib/types'
 import { isOpen } from './Picker'
 
 type Finish = (work: Pick<HandIn, 'score' | 'total' | 'photo'>) => Promise<void>
@@ -35,7 +35,7 @@ export function TaskPage() {
   const Part = { lesson: Lesson, quiz: Quiz, homework: Homework }[task.kind]
   const back = `/student/${student.id}`
   return (
-    <main className={`open-book ${task.subject.toLowerCase()}`}>
+    <main className={`open-book ${subjectClass(task.subject)}`}>
       <header className="book-top">
         <Link to={back}>My books</Link>
         <h1>{task.title}</h1>
@@ -89,7 +89,7 @@ function Lesson({ task, finish }: PartProps) {
   )
 }
 
-const tidy = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+const tidy = (s: string) => s.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
 const isRight = (q: Question, answer: string) => tidy(q.answer) === tidy(answer)
 
 function Quiz({ task, student, finish }: PartProps) {

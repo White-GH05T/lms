@@ -1,7 +1,9 @@
 // These match the tables in supabase/.
 
-export const SUBJECTS = ['Maths', 'English', 'Science'] as const
+export const SUBJECTS = ['Maths', 'English', 'Tamil', 'Science', 'Social Science'] as const
 export type Subject = (typeof SUBJECTS)[number]
+/** The subject's name in styles.css, for example social-science. */
+export const subjectClass = (subject: string) => subject.toLowerCase().replace(' ', '-')
 export type Kind = 'lesson' | 'quiz' | 'homework'
 
 export interface Student {

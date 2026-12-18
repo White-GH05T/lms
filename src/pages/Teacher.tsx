@@ -6,7 +6,7 @@ import { byName, classesOf, classFor, classLabel, forTeacher } from '../lib/clas
 import { dayName } from '../lib/dates'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { OnlyTeacher, useStore } from '../lib/store'
-import type { Data, Mark, Result, Student } from '../lib/types'
+import { subjectClass, type Data, type Mark, type Result, type Student } from '../lib/types'
 import { billFor, money, totalLeft } from '../lib/fees'
 import { Classes } from './Classes'
 import { ConfirmDelete, count } from './ConfirmDelete'
@@ -197,7 +197,7 @@ function Work() {
                 return (
                   <tr key={t.id}>
                     <th scope="row">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{c && classLabel(data, c)}</td>
-                    <td><span className={`tag ${t.subject.toLowerCase()}`}>{t.subject}</span></td><td>{dayName(t.due_on)}</td><td>{done} of {group.length}</td>
+                    <td><span className={`tag ${subjectClass(t.subject)}`}>{t.subject}</span></td><td>{dayName(t.due_on)}</td><td>{done} of {group.length}</td>
                   </tr>
                 )
               })}
