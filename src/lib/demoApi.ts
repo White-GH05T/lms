@@ -93,6 +93,11 @@ export const demoApi: Api = {
         payments: d.money.payments.filter((p) => !fees.includes(p.fee_id)),
       }
     }),
+  removeTask: async (id) =>
+    change((d) => {
+      d.tasks = d.tasks.filter((t) => t.id !== id)
+      d.results = d.results.filter((r) => r.task_id !== id)
+    }),
   removeClass: async (id) =>
     change((d) => {
       const tasks = d.tasks.filter((t) => t.class_id === id).map((t) => t.id)

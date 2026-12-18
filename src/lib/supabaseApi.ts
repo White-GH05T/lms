@@ -117,6 +117,13 @@ export function createSupabaseApi(url: string, key: string): Api {
       const { error } = await db.from('students').delete().eq('id', studentId)
       if (error) throw error
     },
+    async removeTask(taskId) {
+      const { data: work, error: workError } = await db.from('results').select('student_id').eq('task_id', taskId)
+      if (workError) throw workError
+      await removePhotos(work.map((r) => `${r.student_id}/${taskId}.jpg`))
+      const { error } = await db.from('tasks').delete().eq('id', taskId)
+      if (error) throw error
+    },
     async removeClass(classId) {
       const { data: work, error: workError } = await db
         .from('results').select('student_id, task_id, tasks!inner(class_id, kind)')

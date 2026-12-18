@@ -133,6 +133,8 @@ export interface Api {
   photoUrl(result: Result): Promise<string | null>
   mark(resultId: string, mark: Mark): Promise<void>
   addTask(task: Omit<Task, 'id'>): Promise<void>
+  /** Also deletes the work and photos handed in for it. */
+  removeTask(taskId: string): Promise<void>
   addStudent(student: Omit<Student, 'id'>, parentEmails: string[], classIds: string[]): Promise<void>
   /** Also deletes their work, photos, fees and payments. */
   removeStudent(studentId: string): Promise<void>

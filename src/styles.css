@@ -230,6 +230,8 @@ summary { cursor: pointer; padding: 6px 0; text-decoration: underline; text-unde
 
 .teacher-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; padding: 8px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
 .teacher-top .link { margin-left: auto; }
+/* Lists need the room, so the teacher's pages use the whole screen. */
+.teacher .page { max-width: 1680px; padding-inline: 24px; }
 .danger { border: 3px solid var(--english); }
 .button.delete { background: #b3124a; border-color: #b3124a; color: #fff; }
 .view { display: flex; align-items: center; gap: 10px; justify-self: start; }
@@ -242,7 +244,9 @@ thead th { background: #dfe9ff; font-weight: 400; white-space: nowrap; }
 .tag { display: inline-block; padding: 2px 12px; border-radius: 99px; background: var(--tint); color: var(--cover); font-weight: 700; }
 tbody tr { border-top: 1px solid var(--line); }
 td .link { white-space: nowrap; margin-right: 12px; }
-td:has(.link), tbody th { white-space: nowrap; }
+td:has(.link), .keep { white-space: nowrap; }
+tbody th { min-width: 9rem; overflow-wrap: anywhere; }
+tbody th.title { min-width: 15rem; }
 .fee-paid { background: #dcf6e8; color: #0a6b40; }
 .fee-part-paid { background: #fff0b8; color: #6b4b00; }
 .fee-not-paid { background: #e3ecff; color: #1f4fc4; }
@@ -268,6 +272,7 @@ td:has(.link), tbody th { white-space: nowrap; }
 .form input:is([type='radio'], [type='checkbox']) { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 .fields { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; }
 .new-task { max-width: 780px; }
+.danger { overflow-wrap: anywhere; }
 .kinds { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 .kinds legend { float: left; width: 100%; }
 .question { display: grid; gap: 14px; }

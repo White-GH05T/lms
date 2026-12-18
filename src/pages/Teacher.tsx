@@ -6,7 +6,7 @@ import { byName, classesOf, classFor, classLabel, forTeacher } from '../lib/clas
 import { dayName } from '../lib/dates'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { OnlyTeacher, useStore } from '../lib/store'
-import { subjectClass, type Data, type Mark, type Result, type Student } from '../lib/types'
+import { subjectClass, type Data, type Mark, type Result, type Student, type Task } from '../lib/types'
 import { billFor, money, totalLeft } from '../lib/fees'
 import { Classes } from './Classes'
 import { ConfirmDelete, count } from './ConfirmDelete'
@@ -180,15 +180,21 @@ function MarkForm({ result }: { result: Result }) {
 }
 
 function Work() {
-  const { data } = useStore()
+  const { role, data } = useStore()
+  const [deleting, setDeleting] = useState<Task | null>(null)
   const tasks = [...data.tasks].sort((a, b) => b.due_on.localeCompare(a.due_on))
+  const lostWith = (t: Task) => {
+    const work = data.results.filter((r) => r.task_id === t.id).length
+    return work ? `This also deletes ${count(work, 'piece')} of work students did for it, with any photos and stars.` : 'No student has done this task yet.'
+  }
   return (
     <>
       <div className="title-row"><h1>Lessons and tasks</h1><Link className="button" to="/teacher/work/new">Add a task</Link></div>
+      {deleting && <ConfirmDelete key={deleting.id} name={deleting.title} button="Delete task" lost={lostWith(deleting)} change={() => api.removeTask(deleting.id)} onClose={() => setDeleting(null)} />}
       {tasks.length === 0 ? <p>Add your first lesson, quiz or homework to get started.</p> : (
         <div className="scroll">
           <table>
-            <thead><tr><th>Title</th><th>Type</th><th>Class</th><th>Subject</th><th>Due</th><th>Finished</th></tr></thead>
+            <thead><tr><th>Title</th><th>Type</th><th>Class</th><th>Subject</th><th>Due</th><th>Finished</th>{role === 'owner' && <th><span className="sr-only">Delete</span></th>}</tr></thead>
             <tbody>
               {tasks.map((t) => {
                 const c = classFor(data, t)
@@ -196,8 +202,9 @@ function Work() {
                 const done = data.results.filter((r) => r.task_id === t.id && r.status !== 'redo' && group.some((s) => s.id === r.student_id)).length
                 return (
                   <tr key={t.id}>
-                    <th scope="row">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{c && classLabel(data, c)}</td>
-                    <td><span className={`tag ${subjectClass(t.subject)}`}>{t.subject}</span></td><td>{dayName(t.due_on)}</td><td>{done} of {group.length}</td>
+                    <th scope="row" className="title">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{c && classLabel(data, c)}</td>
+                    <td><span className={`tag keep ${subjectClass(t.subject)}`}>{t.subject}</span></td><td className="keep">{dayName(t.due_on)}</td><td className="keep">{done} of {group.length}</td>
+                    {role === 'owner' && <td><button className="link" aria-label={`Delete ${t.title}`} onClick={() => setDeleting(t)}>Delete</button></td>}
                   </tr>
                 )
               })}

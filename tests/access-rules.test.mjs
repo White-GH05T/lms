@@ -238,7 +238,7 @@ test('a teacher cannot change teachers, classes or students, or become the owner
     assert.equal((await as(PRIYA, change)).affectedRows, 0, change)
 })
 
-test('the owner deletes a student or a class with everything that belongs to it', async () => {
+test('the owner deletes a student, a task or a class with everything that belongs to it', async () => {
   const left = async (sql) => {
     await db.exec(`begin; set local role authenticated; set local request.uid = '${TEACHER}'`)
     try {
@@ -253,6 +253,8 @@ test('the owner deletes a student or a class with everything that belongs to it'
   }
   assert.deepEqual(await left(`delete from students where id = '${SARA}'`),
     { students: 2, sara: 0, english: 0, places: 0, emails: 0, fees: 0, payments: 0 })
+  assert.deepEqual(await left(`delete from tasks where id = '${ENGLISH_HW}'`),
+    { students: 3, sara: 1, english: 0, places: 2, emails: 2, fees: 1, payments: 1 })
   assert.deepEqual(await left(`delete from tasks where class_id = '${ENGLISH}'; delete from classes where id = '${ENGLISH}'`),
     { students: 3, sara: 1, english: 0, places: 1, emails: 2, fees: 1, payments: 1 })
 })
