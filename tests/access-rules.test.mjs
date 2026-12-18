@@ -337,3 +337,35 @@ test('the owner adds and removes teachers, who then lose all access', async () =
   for (const t of ['students', 'tasks', 'results', 'storage.objects'])
     assert.equal((await rows(PRIYA, `select * from ${t}`)).length, 0, t)
 })
+
+test('the grammar course adds a class with complete, answerable work, once', async () => {
+  const course = await readFile(new URL('../supabase/courses/basic-english-grammar.sql', import.meta.url), 'utf8')
+  const tidy = (x) => x.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ') // the same as TaskPage.tsx
+  await db.exec('begin')
+  try {
+    await db.exec(course)
+    await db.exec(course)
+    const { rows: classes } = await db.query(`select id, teacher_id from classes where name = 'Basic English Grammar'`)
+    assert.equal(classes.length, 1)
+    assert.equal(classes[0].teacher_id, TEACHER)
+    const { rows: tasks } = await db.query(`select *, due_on::text as due, due_on > current_date as later from tasks where class_id = '${classes[0].id}' order by due_on`)
+    const of = (kind) => tasks.filter((t) => t.kind === kind)
+    assert.deepEqual([of('lesson').length, of('quiz').length, of('homework').length], [12, 13, 13])
+    assert.equal(new Set(tasks.map((t) => t.due)).size, 38, 'one task a day at most')
+    for (const t of tasks) {
+      assert.ok(t.later && t.subject === 'English' && t.title.length <= 80 && t.topic.length <= 40, t.title)
+      if (t.kind === 'lesson') assert.ok(t.content.steps.length >= 5 && t.content.steps.every((s) => s.trim()), t.title)
+      if (t.kind === 'homework') assert.ok(t.content.instructions.length > 40, t.title)
+      for (const q of t.content.questions ?? []) {
+        assert.ok(q.prompt && q.why && q.answer, q.prompt)
+        if (!q.options) { assert.match(q.answer, /^[a-z]+$/); assert.match(q.prompt, /Type/); continue }
+        // Answers are compared without capitals, so two options must not differ only by those.
+        assert.equal(new Set(q.options.map(tidy)).size, q.options.length, q.prompt)
+        assert.ok(q.options.length >= 2 && q.options.includes(q.answer), q.prompt)
+      }
+    }
+    assert.equal(of('quiz').flatMap((t) => t.content.questions).length, 116)
+  } finally {
+    await db.exec('rollback')
+  }
+})

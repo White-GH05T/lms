@@ -32,6 +32,10 @@ For each family: add the parent in **Authentication > Users** the same way, then
 
 For online classes: create a Google Meet link for each class and save it under **Online classes** on the **Overview** page. Students in that class then see a **Join class** button. If a link gets out, make a new one and replace it.
 
+## Ready-made course
+
+`supabase/courses/basic-english-grammar.sql` adds a class with a 13-week basic English grammar course: 12 lessons, 13 quizzes and 13 homework tasks. Run it in **SQL Editor**, then add students to the class on **Classes and teachers**.
+
 ## Put it online
 
 Run `npm run build` with `.env.local` filled in, then upload everything inside `dist` (including the hidden `.htaccess` file) to the site's `public_html` folder on Hostinger. Pushing to GitHub does not update the site.

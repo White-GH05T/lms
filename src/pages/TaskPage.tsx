@@ -152,7 +152,7 @@ function Quiz({ task, student, finish }: PartProps) {
       <div aria-live="polite">
         {answered && (
           <p className={right ? 'reply yes' : 'reply'}>
-            <strong>{right ? 'Yes, that’s right!' : `Good try. The answer is ${q.answer}.`}</strong> {q.why}
+            <strong>{right ? 'Yes, that’s right!' : `Good try. The answer is ${q.answer}${/[.?!]$/.test(q.answer) ? '' : '.'}`}</strong> {q.why}
           </p>
         )}
       </div>

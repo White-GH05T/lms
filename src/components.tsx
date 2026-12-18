@@ -81,7 +81,7 @@ export function ReadAloud({ text }: { text: string }) {
   function toggle() {
     speechSynthesis.cancel()
     if (speaking) return setSpeaking(false)
-    const speech = new SpeechSynthesisUtterance(text)
+    const speech = new SpeechSynthesisUtterance(text.replace(/_{2,}/g, ' blank '))
     speech.lang = tamil ? 'ta-IN' : 'en-GB'
     if (tamil && voice) speech.voice = voice
     speech.rate = 0.85
