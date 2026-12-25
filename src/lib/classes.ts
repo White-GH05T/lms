@@ -1,7 +1,19 @@
-import type { Class, Data, Student, Task, Teacher } from './types'
+import type { Class, Data, Result, Student, Task, Teacher } from './types'
 
 export const classesOf = (data: Data, student: Student) => data.classes.filter((c) => c.student_ids.includes(student.id))
 export const classFor = (data: Data, task: Task) => data.classes.find((c) => c.id === task.class_id)
+
+/** Who in the class has finished a task, newest first, and who has not. Homework to do again is not finished. */
+export function taskProgress(data: Data, task: Task) {
+  const group = data.students
+    .filter((s) => classFor(data, task)?.student_ids.includes(s.id))
+    .map((student) => ({ student, result: data.results.find((r) => r.task_id === task.id && r.student_id === student.id) }))
+  const isDone = (x: (typeof group)[number]): x is { student: Student; result: Result } => !!x.result && x.result.status !== 'redo'
+  return {
+    done: group.filter(isDone).sort((a, b) => b.result.submitted_at.localeCompare(a.result.submitted_at)),
+    left: group.filter((x) => !isDone(x)).sort((a, b) => a.student.first_name.localeCompare(b.student.first_name)),
+  }
+}
 export const byName = <T extends { name: string }>(list: T[]) => [...list].sort((a, b) => a.name.localeCompare(b.name))
 /** Children without a grade yet come first. */
 export const byGrade = (list: Student[]) =>

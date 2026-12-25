@@ -26,16 +26,18 @@ The demo is replaced by real sign-ins as soon as both keys below are set.
 6. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable (anon) key. Never use the secret or service_role key here.
 7. Restart `npm run dev` and sign in.
 
-For each teacher: they choose **I am a teacher** on the register page, and you approve them as a teacher on **Accounts**. Then give them a class on **Classes and teachers**. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can approve accounts and add classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
+For each teacher: they choose **I am a teacher** on the register page, and you approve them as a teacher on **Accounts**. Then give them a class on **Classes and teachers**. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can approve accounts, and add or edit classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
 
 For each family:
 
 1. Put the QR code and link from **Accounts > Invite parents** in your ad. Open that page on your real website, because the code opens the site it was made on.
 2. The parent types the child's name, a WhatsApp number, an email and a password. WhatsApp then opens with a message to you, and they press Send.
 3. On **Accounts**, check that the message came from the number shown, tick the child's classes and approve. WhatsApp opens with a message to the parent, and you press Send.
-4. The parent's page opens by itself. They can add the grade, school, tuition time and whether they accept online classes, or skip it. You see the answers on **Students**.
+4. The parent's page opens by itself. They can add the grade, school, tuition time and whether they accept online classes, or skip it. You see the answers on **Students**, where **Edit** changes them.
 
 Emails are not checked by anyone, so make sure you know who it is before you approve. You can also add a child on **Students** with the parent's email before they register; the child is then already ticked when you approve. For brothers and sisters, approve the parent, then add the other children and tick them under **Change** on **Accounts**.
+
+To see who finished a task: open **Lessons and tasks**, choose the subject and click the task. It lists who has finished, with scores, stars and photos, and who has not.
 
 For online classes: create a Google Meet link for each class and save it under **Online classes** on the **Overview** page. Students in that class then see a **Join class** button within about 15 seconds, without refreshing. To teach from a PDF, share your screen in Google Meet. If a link gets out, make a new one and replace it.
 

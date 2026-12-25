@@ -290,6 +290,18 @@ test('a teacher cannot change teachers, classes or students, or become the owner
     assert.equal((await as(PRIYA, change)).affectedRows, 0, change)
 })
 
+test('the owner edits a student, with classes and the WhatsApp number, and a teacher cannot', async () => {
+  const edit = `update students set first_name = 'Maya R', grade = 3, school = 'Green Park', class_time = 'Evening', online = false where id = '${MAYA}'`
+  const changes = [edit, `insert into class_students values ('${ENGLISH}', '${MAYA}')`, `delete from class_students where student_id = '${MAYA}'`,
+    `insert into contacts values ('${MAYA}', '919000000002')`, `insert into contacts values ('${SARA}', '919000000002') on conflict (student_id) do update set whatsapp = excluded.whatsapp`]
+  for (const sql of changes) assert.equal((await as(TEACHER, sql)).affectedRows, 1, sql)
+  for (const who of [PRIYA, PARENT_A]) {
+    assert.equal((await as(who, edit)).affectedRows, 0)
+    await refused(who, changes[1])
+    await refused(who, changes[3])
+  }
+})
+
 test('the owner deletes a student, a task or a class with everything that belongs to it', async () => {
   const left = async (sql) => {
     await db.exec(`begin; set local role authenticated; set local request.uid = '${TEACHER}'`)

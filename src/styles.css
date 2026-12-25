@@ -262,6 +262,7 @@ tbody th.title { min-width: 15rem; }
 .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
 .invite img { flex: none; image-rendering: pixelated; }
 .invite .form { flex: 1 1 280px; }
+.lines { white-space: pre-line; }
 .message { white-space: pre-line; overflow-wrap: anywhere; user-select: all; }
 
 .form { display: grid; gap: 18px; }

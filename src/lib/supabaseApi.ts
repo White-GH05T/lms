@@ -154,11 +154,21 @@ export function createSupabaseApi(url: string, key: string): Api {
       })
       if (error) throw error
     },
-    async setWhatsapp(student_id, whatsapp) {
-      const { error } = whatsapp
-        ? await db.from('contacts').upsert({ student_id, whatsapp })
-        : await db.from('contacts').delete().eq('student_id', student_id)
+    async saveStudent(student_id, student, classIds, whatsapp) {
+      const { error } = await db.from('students').update(student).eq('id', student_id)
       if (error) throw error
+      const { data: old, error: readError } = await db.from('class_students').select('class_id').eq('student_id', student_id)
+      if (readError) throw readError
+      const before = old.map((x) => x.class_id as string)
+      const joined = classIds.filter((id) => !before.includes(id))
+      const left = before.filter((id) => !classIds.includes(id))
+      const changes = await Promise.all([
+        whatsapp ? db.from('contacts').upsert({ student_id, whatsapp }) : db.from('contacts').delete().eq('student_id', student_id),
+        ...(joined.length ? [db.from('class_students').insert(joined.map((class_id) => ({ class_id, student_id })))] : []),
+        ...(left.length ? [db.from('class_students').delete().eq('student_id', student_id).in('class_id', left)] : []),
+      ])
+      const failed = changes.find((r) => r.error)?.error
+      if (failed) throw failed
     },
     // Photos go first. If anything fails, the rest is still there to try again.
     async removeStudent(studentId) {

@@ -1,9 +1,7 @@
 import type { FormEvent } from 'react'
 import { api } from '../lib/api'
-import type { ChildDetails as Details, Student } from '../lib/types'
+import { TIMES, type ChildDetails as Details, type Student } from '../lib/types'
 import { useSave } from '../lib/useSave'
-
-const TIMES = ['Morning', 'Afternoon', 'Evening', 'Any time']
 
 /** Shown once after approval. Everything can be left empty, and changed later from the parent page. */
 export function ChildDetails({ child, onClose }: { child: Student; onClose?: () => void }) {

@@ -20,6 +20,9 @@ export interface Student {
   details_asked: boolean
 }
 
+/** Choices for class_time. */
+export const TIMES = ['Morning', 'Afternoon', 'Evening', 'Any time']
+
 /** What the owner fills in for a new student. */
 export type NewStudent = Pick<Student, 'first_name' | 'avatar' | 'grade'>
 /** What the parent can fill in, or skip. */
@@ -193,8 +196,8 @@ export interface Api {
   addStudent(student: NewStudent, parentEmails: string[], classIds: string[], whatsapp: string | null): Promise<void>
   /** For parents, about their own child. Also marks the form as seen. */
   saveDetails(studentId: string, details: ChildDetails): Promise<void>
-  /** Null removes the number. */
-  setWhatsapp(studentId: string, whatsapp: string | null): Promise<void>
+  /** For owners. Puts the student in exactly these classes. Null removes the WhatsApp number. */
+  saveStudent(studentId: string, student: NewStudent & ChildDetails, classIds: string[], whatsapp: string | null): Promise<void>
   /** Also deletes their work, photos, fees and payments. */
   removeStudent(studentId: string): Promise<void>
   saveClass(c: Class): Promise<void>

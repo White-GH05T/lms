@@ -1,23 +1,25 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useSearchParams } from 'react-router-dom'
 import { Logo, Photo, SignOut } from '../components'
 import { PHONE_HOME } from '../config'
 import { api } from '../lib/api'
-import { byGrade, byName, classesOf, classFor, classLabel, forTeacher } from '../lib/classes'
+import { byGrade, byName, classesOf, classFor, classLabel, forTeacher, taskProgress } from '../lib/classes'
 import { dayName } from '../lib/dates'
 import { readMeet } from '../lib/meet'
 import { BAD_NUMBER, readPhone, showPhone } from '../lib/phone'
 import { lateWork, needsPractice, topicScores, weeklyMessage } from '../lib/progress'
 import { OnlyTeacher, useStore } from '../lib/store'
-import { subjectClass, type Class, type Data, type Mark, type Result, type Student, type Task } from '../lib/types'
+import { SUBJECTS, subjectClass, type Class, type Data, type Mark, type Result, type Student, type Task } from '../lib/types'
 import { useSave } from '../lib/useSave'
 import { billFor, money, totalLeft } from '../lib/fees'
 import { Accounts } from './Accounts'
 import { Classes } from './Classes'
 import { ConfirmDelete, count } from './ConfirmDelete'
+import { EditStudent } from './EditStudent'
 import { Fees } from './Fees'
 import { NewTask } from './NewTask'
 import { readStudent, StudentFields } from './StudentFields'
+import { TaskReport } from './TaskReport'
 
 /** Homework to check, oldest first. Students who have left the class are skipped. */
 const waitingIn = ({ results, students }: Data) =>
@@ -68,6 +70,7 @@ export function Teacher() {
           <Route path="homework" element={part(<CheckHomework />)} />
           <Route path="work" element={part(<Work />)} />
           <Route path="work/new" element={<NewTask />} />
+          <Route path="work/:taskId" element={<TaskReport />} />
           <Route path="students" element={part(<Students />)} />
           {isOwner && <Route path="classes" element={<Classes />} />}
           {isOwner && <Route path="accounts" element={<Accounts />} />}
@@ -246,7 +249,11 @@ function MarkForm({ result }: { result: Result }) {
 function Work() {
   const { data } = useStore()
   const [deleting, setDeleting] = useState<Task | null>(null)
-  const tasks = [...data.tasks].sort((a, b) => b.due_on.localeCompare(a.due_on))
+  // Kept in the address, so coming back from a task shows the same subject.
+  const [query, setQuery] = useSearchParams()
+  const subjects = SUBJECTS.filter((s) => data.tasks.some((t) => t.subject === s))
+  const subject = subjects.find((s) => s === query.get('subject'))
+  const tasks = data.tasks.filter((t) => !subject || t.subject === subject).sort((a, b) => b.due_on.localeCompare(a.due_on))
   const lostWith = (t: Task) => {
     const work = data.results.filter((r) => r.task_id === t.id).length
     return work ? `This also deletes ${count(work, 'piece')} of work students did for it, with any photos and stars.` : 'No student has done this task yet.'
@@ -255,6 +262,12 @@ function Work() {
     <>
       <div className="title-row"><h1>Lessons and tasks</h1><Link className="button" to="/teacher/work/new">Add a task</Link></div>
       {deleting && <ConfirmDelete key={deleting.id} name={deleting.title} button="Delete task" lost={lostWith(deleting)} change={() => api.removeTask(deleting.id)} onClose={() => setDeleting(null)} />}
+      {subjects.length > 1 && (
+        <nav className="tabs" aria-label="Subject">
+          <button aria-current={!subject} onClick={() => setQuery({}, { replace: true })}>All subjects</button>
+          {subjects.map((s) => <button key={s} aria-current={s === subject} onClick={() => setQuery({ subject: s }, { replace: true })}>{s}</button>)}
+        </nav>
+      )}
       {tasks.length === 0 ? <p>Add your first lesson, quiz or homework to get started.</p> : (
         <div className="scroll">
           <table>
@@ -262,12 +275,11 @@ function Work() {
             <tbody>
               {tasks.map((t) => {
                 const c = classFor(data, t)
-                const group = data.students.filter((s) => c?.student_ids.includes(s.id))
-                const done = data.results.filter((r) => r.task_id === t.id && r.status !== 'redo' && group.some((s) => s.id === r.student_id)).length
+                const { done, left } = taskProgress(data, t)
                 return (
                   <tr key={t.id}>
-                    <th scope="row" className="title">{t.title}</th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{c && classLabel(data, c)}</td>
-                    <td><span className={`tag keep ${subjectClass(t.subject)}`}>{t.subject}</span></td><td className="keep">{dayName(t.due_on)}</td><td className="keep">{done} of {group.length}</td>
+                    <th scope="row" className="title"><Link to={`/teacher/work/${t.id}`}>{t.title}</Link></th><td>{t.kind[0].toUpperCase() + t.kind.slice(1)}</td><td>{c && classLabel(data, c)}</td>
+                    <td><span className={`tag keep ${subjectClass(t.subject)}`}>{t.subject}</span></td><td className="keep">{dayName(t.due_on)}</td><td className="keep"><Link to={`/teacher/work/${t.id}`} aria-label={`See who finished ${t.title}`}>{done.length} of {done.length + left.length}</Link></td>
                     <td><button className="link" aria-label={`Delete ${t.title}`} onClick={() => setDeleting(t)}>Delete</button></td>
                   </tr>
                 )
@@ -280,14 +292,14 @@ function Work() {
   )
 }
 
-const fromParent = (s: Student) =>
+const details = (s: Student) =>
   [s.school, s.class_time, s.online !== null && `Online: ${s.online ? 'yes' : 'no'}`].filter(Boolean).join('; ') || 'Nothing yet'
 
 function Students() {
   const { role, data, whole } = useStore()
   const [copied, setCopied] = useState('')
   const [deleting, setDeleting] = useState<Student | null>(null)
-  const [numberFor, setNumberFor] = useState<Student | null>(null)
+  const [editing, setEditing] = useState<Student | null>(null)
   const [message, setMessage] = useState<{ student: Student; text: string } | null>(null)
   const students = byGrade(data.students)
 
@@ -302,31 +314,34 @@ function Students() {
   async function copy(student: Student) {
     const text = weeklyMessage(data, student)
     setDeleting(null)
-    setNumberFor(null)
+    setEditing(null)
     setMessage({ student, text })
     setCopied(await navigator.clipboard.writeText(text).then(() => student.id, () => ''))
   }
   return (
     <>
       <h1>Students</h1>
+      {editing && <EditStudent key={editing.id} student={editing} onClose={() => setEditing(null)} />}
       {students.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>From the parent</th>{role === 'owner' && <th>Parent’s WhatsApp</th>}<th>Weekly message</th>{role === 'owner' && <th><span className="sr-only">Delete</span></th>}</tr></thead>
+            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>School and time</th>{role === 'owner' && <th>Parent’s WhatsApp</th>}<th>Weekly message</th>{role === 'owner' && <th><span className="sr-only">Edit or delete</span></th>}</tr></thead>
             <tbody>
               {students.map((s) => {
                 const number = data.contacts.find((c) => c.student_id === s.id)?.whatsapp
                 return (
                 <tr key={s.id}>
-                  <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{byName(classesOf(data, s)).map((c) => c.name).join('; ') || 'None yet'}</td><td>{fromParent(s)}</td>
+                  <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{byName(classesOf(data, s)).map((c) => c.name).join('; ') || 'None yet'}</td><td>{details(s)}</td>
                   {role === 'owner' && (
                     <td>
-                      {number && <a className="link" href={`https://wa.me/${number}`} target="_blank" rel="noreferrer" aria-label={`Open WhatsApp chat about ${s.first_name}, ${showPhone(number, PHONE_HOME)}`}>{showPhone(number, PHONE_HOME)}</a>}
-                      <button className="link" aria-label={`${number ? 'Change' : 'Add'} WhatsApp number for ${s.first_name}`} onClick={() => { setMessage(null); setDeleting(null); setNumberFor(s) }}>{number ? 'Change' : 'Add number'}</button>
+                      {!number ? 'None yet' : <a className="link" href={`https://wa.me/${number}`} target="_blank" rel="noreferrer" aria-label={`Open WhatsApp chat about ${s.first_name}, ${showPhone(number, PHONE_HOME)}`}>{showPhone(number, PHONE_HOME)}</a>}
                     </td>
                   )}
                   <td className="keep"><button className="button light" onClick={() => copy(s)} aria-label={`Copy message about ${s.first_name}`}>{copied === s.id ? 'Copied' : 'Copy message'}</button></td>
-                  {role === 'owner' && <td><button className="link" aria-label={`Delete ${s.first_name}`} onClick={() => { setMessage(null); setNumberFor(null); setDeleting(s) }}>Delete</button></td>}
+                  {role === 'owner' && <td>
+                    <button className="link" aria-label={`Edit ${s.first_name}`} onClick={() => { setMessage(null); setDeleting(null); setEditing(s) }}>Edit</button>
+                    <button className="link" aria-label={`Delete ${s.first_name}`} onClick={() => { setMessage(null); setEditing(null); setDeleting(s) }}>Delete</button>
+                  </td>}
                 </tr>
                 )
               })}
@@ -335,7 +350,6 @@ function Students() {
         </div>
       )}
       {deleting && <ConfirmDelete key={deleting.id} name={deleting.first_name} lost={lostWith(deleting)} change={() => api.removeStudent(deleting.id)} onClose={() => setDeleting(null)} />}
-      {numberFor && <WhatsappNumber key={numberFor.id} student={numberFor} onClose={() => setNumberFor(null)} />}
       {message && (
         <section className="sheet" aria-live="polite">
           <h2>Message about {message.student.first_name}</h2>
@@ -345,32 +359,6 @@ function Students() {
       )}
       {role === 'owner' ? <AddStudent /> : students.length === 0 && <p>You have no students yet. The owner of the tuition adds them to your classes.</p>}
     </>
-  )
-}
-
-function WhatsappNumber({ student, onClose }: { student: Student; onClose: () => void }) {
-  const { data } = useStore()
-  const { busy, problem, setProblem, save } = useSave()
-  const old = data.contacts.find((c) => c.student_id === student.id)?.whatsapp
-
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const typed = String(new FormData(e.currentTarget).get('whatsapp')).trim()
-    const number = typed ? readPhone(typed, PHONE_HOME) : null
-    if (typed && !number) return setProblem(BAD_NUMBER(PHONE_HOME))
-    if (await save(() => api.setWhatsapp(student.id, number))) onClose()
-  }
-  return (
-    <form className="sheet form" onSubmit={submit} ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>
-      <h2>WhatsApp number for {student.first_name}</h2>
-      <label>Parent’s WhatsApp number<input name="whatsapp" type="tel" autoComplete="off" autoFocus defaultValue={old && showPhone(old, PHONE_HOME)} /></label>
-      {old && <p className="quiet">To remove the number, clear the box and save.</p>}
-      {problem && <p className="problem" role="alert">{problem}</p>}
-      <div className="turn">
-        <button type="button" className="button light" onClick={onClose}>Cancel</button>
-        <button className="button" disabled={busy}>Save number</button>
-      </div>
-    </form>
   )
 }
 

@@ -133,8 +133,10 @@ export const demoApi: Api = {
     }),
   saveDetails: async (id, { grade, school, class_time, online }) =>
     change((d) => { Object.assign(d.students.find((s) => s.id === id)!, { grade, school, class_time, online, details_asked: true }) }),
-  setWhatsapp: async (id, whatsapp) =>
+  saveStudent: async (id, student, classIds, whatsapp) =>
     change((d) => {
+      Object.assign(d.students.find((s) => s.id === id)!, student)
+      for (const c of d.classes) c.student_ids = [...c.student_ids.filter((x) => x !== id), ...(classIds.includes(c.id) ? [id] : [])]
       d.contacts = d.contacts.filter((c) => c.student_id !== id)
       if (whatsapp) d.contacts.push({ student_id: id, whatsapp })
     }),
