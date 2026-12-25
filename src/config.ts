@@ -4,7 +4,7 @@ export const LOGO_WORD = 'Classes'
 export const TUITION_NAME = `${LOGO_LETTERS} ${LOGO_WORD}`
 
 /** New parents send their "please activate my account" message here. For example '98765 43210'. */
-export const ADMIN_WHATSAPP = ''
+export const ADMIN_WHATSAPP = '+971562949358'
 
 /** Fees are shown in this currency. For example 'LKR' with 'en-LK', or 'USD' with 'en-US'. */
 export const CURRENCY = 'INR'

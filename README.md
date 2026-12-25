@@ -47,7 +47,11 @@ For online classes: create a Google Meet link for each class and save it under *
 
 ## Put it online
 
-Run `npm run build` with `.env.local` filled in, then upload everything inside `dist` (including the hidden `.htaccess` file) to the site's `public_html` folder on Hostinger. Pushing to GitHub does not update the site.
+The site runs on Vercel, in the project `tuition-lms`. Pushing to `main` on GitHub builds and publishes it. Run any new file in `supabase/` before you push the code that needs it.
+
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` are set in the Vercel project for Production only. Other branches get a preview with the made-up demo data, so they never touch real children's records.
+
+Any other web host works too: run `npm run build` with `.env.local` filled in, then upload everything inside `dist`, including the hidden `.htaccess` file.
 
 ## Before real children use it
 
