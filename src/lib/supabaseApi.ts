@@ -37,6 +37,13 @@ export function createSupabaseApi(url: string, key: string): Api {
       const status = account.data?.status as Account['status'] | undefined
       return status === 'approved' ? 'family' : status ?? 'stopped'
     },
+    async myAccount() {
+      const { data: auth } = await db.auth.getSession()
+      if (!auth.session) return null
+      const { data, error } = await db.from('accounts').select('*').eq('user_id', auth.session.user.id).maybeSingle()
+      if (error) throw error
+      return data && { ...(data as Omit<Account, 'student_ids'>), student_ids: [] }
+    },
     async signIn(email, password) {
       const { error } = await db.auth.signInWithPassword({ email, password })
       if (error) throw error
@@ -141,6 +148,12 @@ export function createSupabaseApi(url: string, key: string): Api {
         throw linkError
       }
     },
+    async saveDetails(studentId, d) {
+      const { error } = await db.rpc('save_child_details', {
+        p_student: studentId, p_grade: d.grade, p_school: d.school, p_time: d.class_time, p_online: d.online,
+      })
+      if (error) throw error
+    },
     async setWhatsapp(student_id, whatsapp) {
       const { error } = whatsapp
         ? await db.from('contacts').upsert({ student_id, whatsapp })
@@ -190,6 +203,7 @@ export function createSupabaseApi(url: string, key: string): Api {
         if (error) throw error
       }
     },
+    meetLinks: () => all<MeetLink>('meet_links', 'class_id'),
     async setMeetLink(class_id, url) {
       const { error } = url
         ? await db.from('meet_links').upsert({ class_id, url })

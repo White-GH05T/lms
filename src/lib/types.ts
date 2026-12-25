@@ -9,10 +9,21 @@ export type Kind = 'lesson' | 'quiz' | 'homework'
 export interface Student {
   id: string
   first_name: string
-  grade: number
   avatar: string
-  pin: string
+  /** Empty until the parent or the owner fills it in. */
+  grade: number | null
+  school: string | null
+  class_time: string | null
+  /** Whether the parent accepts online classes. Null means not answered. */
+  online: boolean | null
+  /** False until the parent has saved or skipped the details form. */
+  details_asked: boolean
 }
+
+/** What the owner fills in for a new student. */
+export type NewStudent = Pick<Student, 'first_name' | 'avatar' | 'grade'>
+/** What the parent can fill in, or skip. */
+export type ChildDetails = Pick<Student, 'grade' | 'school' | 'class_time' | 'online'>
 
 export interface Contact {
   student_id: string
@@ -85,8 +96,6 @@ export interface Registration {
   wants: 'family' | 'teacher'
   name: string
   child_name: string | null
-  grade: number | null
-  pin: string | null
   whatsapp: string | null
 }
 
@@ -141,7 +150,7 @@ export interface Data {
   results: Result[]
   /** Empty for everyone who is not an owner. */
   contacts: Contact[]
-  /** Everyone who can sign in. Only owners use this. */
+  /** Everyone who can sign in, for owners. Only their own account for someone who is waiting. */
   accounts: Account[]
   /** Empty for teachers who are not the owner. */
   money: FeeData
@@ -163,12 +172,14 @@ export interface Mark {
 
 export interface Api {
   role(): Promise<Role | null>
+  /** The signed-in person's own account. */
+  myAccount(): Promise<Account | null>
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
   /** False when they must first open a link in their email. */
   register(email: string, password: string, details: Registration): Promise<boolean>
   /** Approves an account, or changes which children an approved one sees. */
-  approve(userId: string, asTeacher: boolean, studentIds: string[], added: { student: Omit<Student, 'id'>; classIds: string[] } | null): Promise<void>
+  approve(userId: string, asTeacher: boolean, studentIds: string[], added: { student: NewStudent; classIds: string[] } | null): Promise<void>
   stopAccount(userId: string): Promise<void>
   /** Deletes the sign-in. Students and their work stay. */
   removeAccount(userId: string): Promise<void>
@@ -179,7 +190,9 @@ export interface Api {
   addTask(task: Omit<Task, 'id'>): Promise<void>
   /** Also deletes the work and photos handed in for it. */
   removeTask(taskId: string): Promise<void>
-  addStudent(student: Omit<Student, 'id'>, parentEmails: string[], classIds: string[], whatsapp: string | null): Promise<void>
+  addStudent(student: NewStudent, parentEmails: string[], classIds: string[], whatsapp: string | null): Promise<void>
+  /** For parents, about their own child. Also marks the form as seen. */
+  saveDetails(studentId: string, details: ChildDetails): Promise<void>
   /** Null removes the number. */
   setWhatsapp(studentId: string, whatsapp: string | null): Promise<void>
   /** Also deletes their work, photos, fees and payments. */
@@ -187,6 +200,8 @@ export interface Api {
   saveClass(c: Class): Promise<void>
   /** Also deletes the class's tasks, and the work and photos handed in for them. */
   removeClass(classId: string): Promise<void>
+  /** Only the links, so that checking for a new one stays small. */
+  meetLinks(): Promise<MeetLink[]>
   /** Null removes the link. */
   setMeetLink(classId: string, url: string | null): Promise<void>
   removeTeacher(userId: string): Promise<void>

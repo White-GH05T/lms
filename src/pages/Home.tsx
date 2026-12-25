@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Logo } from '../components'
+import { Logo, SignOut } from '../components'
 import { api, isDemo } from '../lib/api'
 import { demoSignIn } from '../lib/demoApi'
 import { useStore } from '../lib/store'
 import type { Role } from '../lib/types'
+import { useCheck } from '../lib/useCheck'
+import { askToApprove } from '../lib/whatsapp'
 
 export function Home() {
   const { role, refresh } = useStore()
@@ -20,57 +22,56 @@ export function Home() {
 
   if (role === 'waiting' || role === 'stopped') return <NotOpen />
   if (!isDemo && !role) return <SignIn />
-  if (!isDemo && (role === 'teacher' || role === 'owner')) return <Navigate to="/teacher" replace />
+  if (!isDemo) return <Navigate to={role === 'family' ? '/student' : '/teacher'} replace />
 
   return (
     <main className="page home sunny">
       <Doodles />
       <h1><Logo /></h1>
-      <p className="lead">Who is using this now?</p>
+      <p className="lead">Which screen do you want to try?</p>
       <div className="doors">
         <button className="book maths door" onClick={() => open('/student', 'family')}>
-          <span className="plate"><strong>Student</strong><span>Open my books</span></span>
+          <span className="plate"><strong>Family</strong><span>Do work and join class</span></span>
         </button>
-        <button className="book science door" onClick={() => open('/parent', 'family')}>
-          <span className="plate"><strong>Parent</strong><span>See how my child is doing</span></span>
+        <button className="book maths owner door" onClick={() => open('/teacher', 'owner')}>
+          <span className="plate"><strong>Owner</strong><span>See every class and teacher</span></span>
         </button>
-        {isDemo && (
-          <button className="book maths owner door" onClick={() => open('/teacher', 'owner')}>
-            <span className="plate"><strong>Owner</strong><span>See every class and teacher</span></span>
-          </button>
-        )}
-        {isDemo && (
-          <button className="book english door" onClick={() => open('/teacher', 'teacher')}>
-            <span className="plate"><strong>Teacher</strong><span>Set work for my own classes</span></span>
-          </button>
-        )}
+        <button className="book english door" onClick={() => open('/teacher', 'teacher')}>
+          <span className="plate"><strong>Teacher</strong><span>Set work for my own classes</span></span>
+        </button>
       </div>
-      {isDemo && <Link to="/register">Register</Link>}
-      {!isDemo && <button className="link" onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>}
+      <Link to="/register">Register</Link>
     </main>
   )
 }
 
-/** For someone who has signed in but is not approved. */
+/** For someone who has signed in but is not approved. A new account opens by itself once it is approved. */
 function NotOpen() {
-  const { role, refresh } = useStore()
-  const [note, setNote] = useState('')
+  const { role, data, refresh } = useStore()
+  const navigate = useNavigate()
   const waiting = role === 'waiting'
+  const mine = data.accounts[0]
+  const message = waiting && mine ? askToApprove(mine) : null
+  useCheck(waiting, async () => {
+    const now = await api.role()
+    if (now === 'waiting') return
+    await refresh()
+    if (now === 'family') navigate('/student')
+    if (now === 'teacher') navigate('/teacher')
+  })
 
-  async function check() {
-    setNote('')
-    await refresh().then(() => setNote('Not approved yet.'), () => setNote('That did not work. Check your internet connection.'))
-  }
   return (
     <main className="page narrow sunny">
       <Doodles />
       <h1><Logo /></h1>
-      <div className="sheet form">
-        <h2>{waiting ? 'Waiting for your teacher' : 'This account is closed'}</h2>
-        <p>{waiting ? 'You are registered. Your teacher must approve your account before you can use it. Then sign in with the same email and password.' : 'Ask your teacher if you think this is a mistake.'}</p>
-        {note && <p role="status">{note}</p>}
-        {waiting && <button className="button" onClick={check}>Check again</button>}
-        <button className="button light" onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
+      <div className="sheet form" role="status">
+        <h2>{waiting ? 'One more step' : 'This account is closed'}</h2>
+        {!waiting ? <p>Ask your teacher if you think this is a mistake.</p>
+          : message ? <p>Send us the WhatsApp message, so we know it is you. The message is already typed. Just press Send.</p>
+          : <p>Message your teacher and ask them to activate your account.</p>}
+        {message && <a className="button" href={message} target="_blank" rel="noreferrer">Send WhatsApp message</a>}
+        {waiting && <p>Already sent? Wait for your teacher to approve you. This page then opens by itself.</p>}
+        <SignOut />
       </div>
     </main>
   )

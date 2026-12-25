@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { LOGO_LETTERS, LOGO_WORD, TUITION_NAME } from './config'
 import { api } from './lib/api'
+import { useStore } from './lib/store'
 import type { Kind, Result } from './lib/types'
 
 /** The name as alphabet blocks. */
@@ -11,6 +13,12 @@ export function Logo() {
       <span aria-hidden="true">{LOGO_WORD}</span>
     </span>
   )
+}
+
+export function SignOut({ className = 'link' }: { className?: string }) {
+  const { refresh } = useStore()
+  const navigate = useNavigate()
+  return <button className={className} onClick={async () => { await api.signOut(); await refresh(); navigate('/') }}>Sign out</button>
 }
 
 const ICONS: Record<Kind, string> = {

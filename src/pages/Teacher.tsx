@@ -1,9 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { Logo, Photo } from '../components'
+import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Logo, Photo, SignOut } from '../components'
 import { PHONE_HOME } from '../config'
 import { api } from '../lib/api'
-import { byName, classesOf, classFor, classLabel, forTeacher } from '../lib/classes'
+import { byGrade, byName, classesOf, classFor, classLabel, forTeacher } from '../lib/classes'
 import { dayName } from '../lib/dates'
 import { readMeet } from '../lib/meet'
 import { BAD_NUMBER, readPhone, showPhone } from '../lib/phone'
@@ -26,8 +26,7 @@ const waitingIn = ({ results, students }: Data) =>
     .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
 
 export function Teacher() {
-  const { role, data, refresh } = useStore()
-  const navigate = useNavigate()
+  const { role, data } = useStore()
   const isOwner = role === 'owner'
   const newAccounts = data.accounts.filter((a) => a.status === 'waiting').length
   // The owner can look at one teacher's classes at a time. Empty means the whole tuition.
@@ -61,7 +60,7 @@ export function Teacher() {
           {isOwner && <NavLink to="/teacher/accounts">Accounts{newAccounts > 0 && ` (${newAccounts})`}</NavLink>}
           {isOwner && <NavLink to="/teacher/fees">Fees</NavLink>}
         </nav>
-        <button className="link" onClick={async () => { await api.signOut(); await refresh(); navigate('/') }}>Sign out</button>
+        <SignOut />
       </header>
       <main className="page">
         <Routes>
@@ -191,7 +190,7 @@ function CheckHomework() {
   return (
     <>
       <h1>{student?.first_name}: {task?.title}</h1>
-      <p className="lead">Grade {student?.grade} {task?.subject}. {waiting.length === 1 ? 'This is the last one.' : `${waiting.length} left to check.`}</p>
+      <p className="lead">{student?.grade && `Grade ${student.grade} `}{task?.subject}. {waiting.length === 1 ? 'This is the last one.' : `${waiting.length} left to check.`}</p>
       <div className="two marking">
         <Photo result={result} />
         <MarkForm key={result.id} result={result} />
@@ -281,13 +280,16 @@ function Work() {
   )
 }
 
+const fromParent = (s: Student) =>
+  [s.school, s.class_time, s.online !== null && `Online: ${s.online ? 'yes' : 'no'}`].filter(Boolean).join('; ') || 'Nothing yet'
+
 function Students() {
   const { role, data, whole } = useStore()
   const [copied, setCopied] = useState('')
   const [deleting, setDeleting] = useState<Student | null>(null)
   const [numberFor, setNumberFor] = useState<Student | null>(null)
   const [message, setMessage] = useState<{ student: Student; text: string } | null>(null)
-  const students = [...data.students].sort((a, b) => a.grade - b.grade || a.first_name.localeCompare(b.first_name))
+  const students = byGrade(data.students)
 
   // Counted over the whole tuition, even while looking at one teacher's classes.
   function lostWith(s: Student) {
@@ -310,13 +312,13 @@ function Students() {
       {students.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>Secret number</th>{role === 'owner' && <th>Parent’s WhatsApp</th>}<th>Weekly message</th>{role === 'owner' && <th><span className="sr-only">Delete</span></th>}</tr></thead>
+            <thead><tr><th>Student</th><th>Grade</th><th>Classes</th><th>From the parent</th>{role === 'owner' && <th>Parent’s WhatsApp</th>}<th>Weekly message</th>{role === 'owner' && <th><span className="sr-only">Delete</span></th>}</tr></thead>
             <tbody>
               {students.map((s) => {
                 const number = data.contacts.find((c) => c.student_id === s.id)?.whatsapp
                 return (
                 <tr key={s.id}>
-                  <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{byName(classesOf(data, s)).map((c) => c.name).join('; ') || 'None yet'}</td><td>{s.pin}</td>
+                  <th scope="row">{s.avatar} {s.first_name}</th><td>{s.grade}</td><td>{byName(classesOf(data, s)).map((c) => c.name).join('; ') || 'None yet'}</td><td>{fromParent(s)}</td>
                   {role === 'owner' && (
                     <td>
                       {number && <a className="link" href={`https://wa.me/${number}`} target="_blank" rel="noreferrer" aria-label={`Open WhatsApp chat about ${s.first_name}, ${showPhone(number, PHONE_HOME)}`}>{showPhone(number, PHONE_HOME)}</a>}

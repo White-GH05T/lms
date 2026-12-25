@@ -21,7 +21,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const role = await api.role()
-    const data = role && role !== 'waiting' && role !== 'stopped' ? await api.load() : EMPTY
+    const own = role === 'waiting' ? await api.myAccount() : null
+    const data = role && role !== 'waiting' && role !== 'stopped' ? await api.load() : { ...EMPTY, accounts: own ? [own] : [] }
     setState({ role, data })
     setFailed(false)
   }, [])

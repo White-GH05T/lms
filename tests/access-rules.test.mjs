@@ -74,6 +74,7 @@ before(async () => {
     insert into meet_links select id, 'https://meet.google.com/aaa-aaaa-aaa' from classes where id = '${ENGLISH}' or name = 'Grade 2';
   `)
   await run('registration.sql')
+  await run('child_details.sql')
 })
 
 // Runs one statement as a signed-in user, then undoes it unless keep is set.
@@ -99,7 +100,7 @@ const handIn = (task, student, extra = {}) => {
 test('visitors who are not signed in get nothing', async () => {
   for (const t of ['teachers', 'students', 'guardians', 'tasks', 'results', 'fee_rates', 'fees', 'payments', 'classes', 'class_students', 'contacts', 'meet_links', 'accounts'])
     await refused(null, `select * from ${t}`, { role: 'anon' })
-  for (const call of [`approve_account('${PARENT_A}', true, '{}', null, '{}')`, `stop_account('${PARENT_A}')`, `delete_account('${PARENT_A}')`])
+  for (const call of [`approve_account('${PARENT_A}', true, '{}', null, '{}')`, `save_child_details('${MAYA}', 3, null, null, null)`, `stop_account('${PARENT_A}')`, `delete_account('${PARENT_A}')`])
     await refused(null, `select ${call}`, { role: 'anon' })
   assert.equal((await as(null, 'select * from storage.objects', { role: 'anon' })).rows.length, 0)
 })
@@ -325,7 +326,7 @@ test('a second owner sees everything, and neither owner can be removed from the 
 
 const approve = (user, { teacher = false, students = [], add = null, classes = [] } = {}) =>
   `select approve_account('${user}', ${teacher}, '{${students}}', ${add ? `'${JSON.stringify(add)}'` : 'null'}, '{${classes}}')`
-const KAVIN = { first_name: 'Kavin', grade: 3, avatar: 'x', pin: '2468' }
+const KAVIN = { first_name: 'Kavin', grade: null, avatar: 'x' }
 const statusOf = async (user) => (await db.query(`select status from accounts where user_id = '${user}'`)).rows[0]?.status
 
 // Registers someone, runs the checks as if it were committed, then removes them again.
@@ -380,14 +381,14 @@ test('changing the sign-in email does not open another family', async () => {
 })
 
 test('approving can add the child, with classes and the WhatsApp number, once', async () => {
-  await registered(54, 'k@example.com', { name: ' Deepa ', child_name: 'Kavin', grade: 3, pin: '2468', whatsapp: '919000000001' }, async (user) => {
+  await registered(54, 'k@example.com', { wants: 'family', name: '', child_name: ' Kavin ', whatsapp: '919000000001' }, async (user) => {
     const { rows: [a] } = await db.query(`select name, child_name, grade, pin, whatsapp from accounts where user_id = '${user}'`)
-    assert.deepEqual(a, { name: 'Deepa', child_name: 'Kavin', grade: 3, pin: '2468', whatsapp: '919000000001' })
+    assert.deepEqual(a, { name: '', child_name: 'Kavin', grade: null, pin: null, whatsapp: '919000000001' })
     await assert.rejects(as(TEACHER, approve(user)), /at least one child/)
     const sql = approve(user, { add: KAVIN, classes: [ENGLISH] })
     await as(TEACHER, sql, { keep: true })
     await assert.rejects(as(TEACHER, sql), /already approved/)
-    assert.deepEqual((await rows(user, 'select first_name, pin from students')), [{ first_name: 'Kavin', pin: '2468' }])
+    assert.deepEqual((await rows(user, 'select first_name, grade, pin, details_asked from students')), [{ first_name: 'Kavin', grade: null, pin: null, details_asked: false }])
     assert.deepEqual((await rows(user, 'select id from classes')), [{ id: ENGLISH }])
     assert.equal((await rows(TEACHER, `select * from contacts where whatsapp = '919000000001'`)).length, 1)
     // The owner corrects the child, stops the account and then deletes it.
@@ -400,6 +401,27 @@ test('approving can add the child, with classes and the WhatsApp number, once', 
     assert.equal(await statusOf(user), undefined)
     assert.equal((await db.query(`select 1 from students where first_name in ('Kavin', 'Maya')`)).rows.length, 2)
   })
+})
+
+test('a parent can fill in or skip the details of their own child only', async () => {
+  const details = (child, rest) => `select save_child_details('${child}', ${rest})`
+  const read = async (uid, child) => (await rows(uid, `select grade, school, class_time, online, details_asked from students where id = '${child}'`))[0]
+  const before = await read(TEACHER, MAYA)
+  assert.equal(before.details_asked, true, 'children who were already here are not asked')
+  await db.exec(`insert into students (id, first_name, avatar) values ('${id(14)}', 'Nila', 'x'); insert into guardians values ('${id(14)}', 'a@example.com')`)
+  try {
+    assert.equal((await read(PARENT_A, id(14))).details_asked, false)
+    await as(PARENT_A, details(id(14), 'null, null, null, null'), { keep: true })
+    assert.deepEqual(await read(PARENT_A, id(14)), { grade: null, school: null, class_time: null, online: null, details_asked: true })
+    await as(PARENT_A, details(id(14), `5, ' Green Park ', 'Evening', true`), { keep: true })
+    assert.deepEqual(await read(PARENT_A, id(14)), { grade: 5, school: 'Green Park', class_time: 'Evening', online: true, details_asked: true })
+    await assert.rejects(as(PARENT_A, details(id(14), '99, null, null, null')), /check constraint/)
+    for (const who of [PARENT_B, PRIYA, TEACHER, UNCONFIRMED]) await assert.rejects(as(who, details(MAYA, 'null, null, null, null')), /Only a parent/)
+    assert.equal((await as(PARENT_A, `update students set school = 'x'`)).affectedRows, 0, 'only through the function')
+    assert.deepEqual(await read(TEACHER, MAYA), before)
+  } finally {
+    await db.exec(`delete from students where id = '${id(14)}'`)
+  }
 })
 
 test('details that do not fit never stop someone from registering', async () => {

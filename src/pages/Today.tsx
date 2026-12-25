@@ -1,23 +1,34 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { KindIcon, Stamp } from '../components'
+import { api } from '../lib/api'
 import { byName, classesOf } from '../lib/classes'
 import { dayName, isLate } from '../lib/dates'
 import { finished, resultFor, starsFor, toDo } from '../lib/progress'
 import { useStore } from '../lib/store'
 import { subjectClass, type Task } from '../lib/types'
-import { isOpen } from './Picker'
+import { useCheck } from '../lib/useCheck'
+import { ChildDetails } from './ChildDetails'
 
 export function Today() {
   const { studentId } = useParams()
-  const { data } = useStore()
+  const { data, refresh } = useStore()
   const student = data.students.find((s) => s.id === studentId)
-  if (!student || !isOpen(student.id)) return <Navigate to="/student" replace />
+
+  // Watches for a Google Meet link until every class has one. Coming back to the page, for
+  // example after the call, loads everything once, so new homework is there too.
+  const classes = student ? classesOf(data, student) : []
+  const linked = (c: { id: string }) => data.meetLinks.some((l) => l.class_id === c.id)
+  const missing = !!student && student.online !== false && (classes.length === 0 || !classes.every(linked))
+  useCheck(missing, async () => { if ((await api.meetLinks()).some((l) => !linked({ id: l.class_id }))) await refresh() }, refresh)
+
+  if (!student) return <Navigate to="/student" replace />
+  if (!student.details_asked) return <main className="page narrow sky"><ChildDetails child={student} /></main>
 
   const todo = toDo(data, student)
   const done = finished(data, student)
   const stars = done.reduce((sum, f) => sum + starsFor(f.task, f.result), 0)
 
-  const online = byName(classesOf(data, student)).flatMap((c) => {
+  const online = student.online === false ? [] : byName(classes).flatMap((c) => {
     const url = data.meetLinks.find((l) => l.class_id === c.id)?.url
     return url ? [{ ...c, url }] : []
   })
@@ -80,7 +91,10 @@ export function Today() {
           </ul>
         </section>
       )}
-      <p><Link to="/student">I’m not {student.first_name}</Link></p>
+      <p className="foot">
+        <Link to={`/parent?child=${student.id}`}>For parents</Link>
+        {data.students.length > 1 && <Link to="/student">I’m not {student.first_name}</Link>}
+      </p>
     </main>
   )
 }

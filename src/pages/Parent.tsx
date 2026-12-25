@@ -1,28 +1,24 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Photo, Stamp } from '../components'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { Photo, SignOut, Stamp } from '../components'
 import { classesOf } from '../lib/classes'
 import { dayName, isLate } from '../lib/dates'
 import { finished, goingWell, needsPractice, resultFor, starsFor, toDo, topicScores, type TopicScore } from '../lib/progress'
 import { billStatus, billsFor, money, monthName, totalLeft, unpaid } from '../lib/fees'
 import { useStore } from '../lib/store'
 import { subjectClass, type FeeData, type Student } from '../lib/types'
+import { ChildDetails } from './ChildDetails'
 
 const names = (list: TopicScore[]) => list.map((t) => t.topic.toLowerCase()).join(', ')
 
 export function Parent() {
   const { data } = useStore()
-  const [id, setId] = useState(data.students[0]?.id)
+  const [query, setQuery] = useSearchParams()
+  const id = query.get('child') ?? data.students[0]?.id
+  const [editing, setEditing] = useState(false)
   const child = data.students.find((s) => s.id === id)
 
-  if (!child)
-    return (
-      <main className="page narrow">
-        <h1>No children linked yet</h1>
-        <p>Ask your teacher to add the email you signed in with to your child’s details.</p>
-        <Link to="/">Go back</Link>
-      </main>
-    )
+  if (!child) return <Navigate to="/student" replace />
 
   const todo = toDo(data, child)
   const done = finished(data, child)
@@ -35,11 +31,11 @@ export function Parent() {
     <main className="page">
       <nav className="tabs" aria-label="Children">
         {data.students.map((s) => (
-          <button key={s.id} aria-current={s.id === id} onClick={() => setId(s.id)}>
+          <button key={s.id} aria-current={s.id === id} onClick={() => { setEditing(false); setQuery({ child: s.id }, { replace: true }) }}>
             <span aria-hidden="true">{s.avatar}</span> {s.first_name}
           </button>
         ))}
-        <Link className="tab-end" to="/">Go back</Link>
+        <Link className="tab-end" to={`/student/${child.id}`}>Go back</Link>
       </nav>
 
       <section className="summary">
@@ -52,7 +48,7 @@ export function Parent() {
             : `${child.first_name} is making steady progress.`}
         </h1>
         <p className="lead">
-          {todo.length === 0 ? 'All work is finished.' : `${todo.length} to do${late ? `, ${late} of them late` : ''}.`} Grade {child.grade}.
+          {todo.length === 0 ? 'All work is finished.' : `${todo.length} to do${late ? `, ${late} of them late` : ''}.`}{child.grade ? ` Grade ${child.grade}.` : ''}
         </p>
         <p>
           {classesOf(data, child).length > 0 && `Classes: ${classesOf(data, child).map((c) => c.name).join('; ')}`}
@@ -74,7 +70,7 @@ export function Parent() {
               )
             })}
           </ul>
-          <p className="quiet">To hand in homework, go back, choose Student and open the homework. You can take the photo there.</p>
+          {todo.length > 0 && <p className="quiet">To hand in homework, open it on <Link to={`/student/${child.id}`}>{child.first_name}’s page</Link> and take a photo.</p>}
         </section>
         <section>
           <h2>Quiz scores by topic</h2>
@@ -102,6 +98,13 @@ export function Parent() {
           ))}
         </ul>
       </section>
+
+      {editing ? <ChildDetails key={child.id} child={child} onClose={() => setEditing(false)} /> : (
+        <p className="foot">
+          <button className="link" onClick={() => setEditing(true)}>Change {child.first_name}’s details</button>
+          <SignOut />
+        </p>
+      )}
     </main>
   )
 }

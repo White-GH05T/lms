@@ -5,6 +5,8 @@ import { PHONE_HOME, TUITION_NAME } from '../config'
 import { api, isDemo } from '../lib/api'
 import { BAD_NUMBER, readPhone } from '../lib/phone'
 import { useStore } from '../lib/store'
+import type { Registration } from '../lib/types'
+import { askToApprove } from '../lib/whatsapp'
 
 const PROBLEMS: Record<string, string> = {
   user_already_exists: 'This email is registered already. Go back and sign in.',
@@ -32,16 +34,17 @@ export function Register() {
     const text = (name: string) => String(f.get(name) ?? '').trim()
     const whatsapp = text('whatsapp') ? readPhone(text('whatsapp'), PHONE_HOME) : null
     if (text('whatsapp') && !whatsapp) return setProblem(BAD_NUMBER(PHONE_HOME))
+    const details: Registration = { wants, name: text('name'), child_name: text('child') || null, whatsapp }
     setBusy(true)
     setProblem('')
     try {
-      const signedIn = await api.register(text('email'), String(f.get('password')), {
-        wants, name: text('name'), whatsapp,
-        child_name: text('child') || null, grade: Number(text('grade')) || null, pin: text('pin') || null,
-      })
+      const signedIn = await api.register(text('email'), String(f.get('password')), details)
       if (!signedIn) return setCheckEmail(true)
       await refresh()
       navigate('/')
+      // Some phones block this. The next page has a button that does the same.
+      const message = askToApprove(details)
+      if (message) window.open(message, '_blank', 'noopener')
     } catch (error) {
       setProblem(PROBLEMS[(error as { code?: string }).code ?? ''] ?? 'That did not work. Check your internet connection and try again.')
       setBusy(false)
@@ -62,22 +65,11 @@ export function Register() {
   return (
     <main className="page narrow register sunny">
       <h1><Logo /></h1>
-      <p className="lead">Make an account. You can use it after the teacher approves it.</p>
+      <p className="lead">{wants === 'family' ? 'Register your child' : 'Register as a teacher'}</p>
       <form className="sheet form" onSubmit={submit}>
-        <fieldset>
-          <legend>I am a</legend>
-          <label className="radio"><input type="radio" name="wants" checked={wants === 'family'} onChange={() => setWants('family')} /> Parent or guardian</label>
-          <label className="radio"><input type="radio" name="wants" checked={wants === 'teacher'} onChange={() => setWants('teacher')} /> Teacher</label>
-        </fieldset>
-        <label>Your name<input name="name" required pattern=".*\S.*" maxLength={60} autoComplete="name" /></label>
-        {wants === 'family' && (
-          <>
-            <label>Child’s first name<input name="child" required pattern=".*\S.*" maxLength={40} autoComplete="off" /></label>
-            <label>Child’s grade<input name="grade" type="number" min={1} max={12} required /></label>
-            <label>Secret number for your child (4 digits)<input name="pin" required pattern="[0-9]{4}" title="Four digits" inputMode="numeric" autoComplete="off" /></label>
-            <p className="quiet">Your child types this number to open their books. If you have more children here, tell the teacher.</p>
-          </>
-        )}
+        {wants === 'family'
+          ? <label key="child">Child’s first name<input name="child" required pattern=".*\S.*" maxLength={40} autoComplete="off" /></label>
+          : <label key="name">Your name<input name="name" required pattern=".*\S.*" maxLength={60} autoComplete="name" /></label>}
         <label>WhatsApp number<input name="whatsapp" type="tel" required autoComplete="tel" /></label>
         <label>Email<input name="email" type="email" required autoComplete="username" /></label>
         <label>Password (8 letters or more)<input name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
@@ -88,6 +80,11 @@ export function Register() {
         <button className="button" disabled={busy}>{busy ? 'Sending…' : 'Register'}</button>
       </form>
       <p>Have an account? <Link to="/">Sign in</Link></p>
+      <p>
+        <button className="link" onClick={() => { setProblem(''); setWants(wants === 'family' ? 'teacher' : 'family') }}>
+          {wants === 'family' ? 'I am a teacher' : 'I am a parent'}
+        </button>
+      </p>
     </main>
   )
 }

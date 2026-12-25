@@ -130,11 +130,13 @@ a.book:hover, button.book:hover { transform: rotate(-1deg) translateY(-3px); }
 @keyframes fly { 0% { transform: scale(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--turn)); opacity: 0; } }
 @keyframes press { from { transform: rotate(8deg) scale(2); opacity: 0; } }
 
-/* Home, child picker and secret number */
+/* Home and child picker */
 .home { justify-items: center; text-align: center; padding-top: 7vh; }
 .doors { width: 100%; }
 .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
-.face { display: grid; gap: 8px; justify-items: center; min-width: 150px; padding: 18px; border: 0; background: none; font-size: 1.4rem; font-weight: 700; }
+.face { display: grid; gap: 8px; justify-items: center; min-width: 150px; padding: 18px; font-size: 1.4rem; font-weight: 700; text-decoration: none; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
+.foot a { padding: 8px 0; }
 .avatar { display: grid; place-items: center; flex: none; width: 76px; height: 76px; border-radius: 50%; background: var(--paper); font-size: 2.7rem; line-height: 1; }
 .face .avatar { width: 130px; height: 130px; font-size: 4.8rem; transition: transform .15s; }
 .face:nth-child(4n+1) .avatar { background: var(--sun); }
@@ -142,18 +144,6 @@ a.book:hover, button.book:hover { transform: rotate(-1deg) translateY(-3px); }
 .face:nth-child(4n+3) .avatar { background: #a9ecc9; }
 .face:nth-child(4n) .avatar { background: #d5c6ff; }
 .face:hover .avatar { transform: scale(1.06); }
-.avatar.big { width: 96px; height: 96px; font-size: 3.5rem; }
-.dots { display: flex; gap: 16px; }
-.dot { width: 22px; height: 22px; border: 3px solid var(--ink); border-radius: 50%; }
-.dot.full { background: var(--ink); }
-.keypad { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px; }
-.keypad button { height: 72px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); font-size: 1.8rem; font-weight: 700; }
-.keypad button:nth-child(3n+1):not(.word) { background: var(--sun); }
-.keypad button:nth-child(3n+2):not(.word) { background: #ffb3cb; }
-.keypad button:nth-child(3n):not(.word) { background: #a9ecc9; }
-.keypad button:active:not(.word) { transform: translateY(3px); }
-.keypad .word { font-size: 1.1rem; border-color: transparent; background: none; }
-
 .student-top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 18px 22px; border-radius: 18px; background: var(--purple); color: #fff; }
 .student-top .avatar { background: var(--sun); }
 .star-count { margin-left: auto; padding: 8px 18px; border-radius: 99px; background: var(--sun); color: var(--ink); font-size: 1.4rem; font-weight: 700; }
@@ -269,7 +259,10 @@ tbody th.title { min-width: 15rem; }
 .rates { display: grid; gap: 12px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
 .marking { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
 .ink-stars { color: var(--english); }
-.message { white-space: pre-line; user-select: all; }
+.invite { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.invite img { flex: none; image-rendering: pixelated; }
+.invite .form { flex: 1 1 280px; }
+.message { white-space: pre-line; overflow-wrap: anywhere; user-select: all; }
 
 .form { display: grid; gap: 18px; }
 .form label { display: grid; gap: 4px; align-content: start; }

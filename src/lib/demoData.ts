@@ -25,13 +25,14 @@ const classes: Class[] = [
 // A stand-in, not a real meeting.
 const meetLinks: MeetLink[] = ['maths2', 'english2', 'english4'].map((class_id) => ({ class_id, url: 'https://meet.google.com/xxx-xxxx-xxx' }))
 
+const asked = { school: null, class_time: null, online: null, details_asked: true }
 const students: Student[] = [
-  { id: 'maya', first_name: 'Maya', grade: 2, avatar: '🐢', pin: '1234' },
-  { id: 'daniel', first_name: 'Daniel', grade: 4, avatar: '🦊', pin: '1234' },
-  { id: 'amina', first_name: 'Amina', grade: 2, avatar: '🐬', pin: '1234' },
-  { id: 'leo', first_name: 'Leo', grade: 2, avatar: '🐘', pin: '1234' },
-  { id: 'sara', first_name: 'Sara', grade: 4, avatar: '🦉', pin: '1234' },
-  { id: 'rohan', first_name: 'Rohan', grade: 4, avatar: '🐯', pin: '1234' },
+  { id: 'maya', first_name: 'Maya', grade: 2, avatar: '🐢', ...asked, school: 'Green Park School', class_time: 'Evening', online: true },
+  { id: 'daniel', first_name: 'Daniel', grade: 4, avatar: '🦊', ...asked },
+  { id: 'amina', first_name: 'Amina', grade: 2, avatar: '🐬', ...asked },
+  { id: 'leo', first_name: 'Leo', grade: 2, avatar: '🐘', ...asked },
+  { id: 'sara', first_name: 'Sara', grade: 4, avatar: '🦉', ...asked },
+  { id: 'rohan', first_name: 'Rohan', grade: 4, avatar: '🐯', ...asked },
 ]
 
 // No real Indian mobile number starts with 0, so these reach nobody.
@@ -41,13 +42,13 @@ const contacts: Contact[] = [
   { student_id: 'sara', whatsapp: '910000000002' },
 ]
 
-const person = { wants: 'family', name: '', child_name: null, grade: null, pin: null, whatsapp: null, status: 'approved', student_ids: [] } as const
+const person = { wants: 'family', name: '', child_name: null, whatsapp: null, status: 'approved', student_ids: [] } as const
 const accounts: Account[] = [
   { ...person, user_id: 'owner', email: 'owner@example.com', wants: 'teacher', name: 'Owner', created_at: '2026-01-01T09:00:00Z', student_ids: [] },
   { ...person, user_id: DEMO_TEACHER, email: 'priya@example.com', wants: 'teacher', name: 'Priya', created_at: '2026-01-02T09:00:00Z', student_ids: [] },
   { ...person, user_id: 'family', email: 'family@example.com', name: 'Anita', created_at: '2026-01-03T09:00:00Z', student_ids: [...DEMO_FAMILY] },
-  { ...person, user_id: 'new1', email: 'kavin.parent@example.com', name: 'Deepa', child_name: 'Kavin', grade: 3, pin: '2468', whatsapp: '910000000003', status: 'waiting', created_at: '2026-12-01T09:00:00Z', student_ids: [] },
-  { ...person, user_id: 'new2', email: 'sara.parent@example.com', name: 'Noor', child_name: 'Sara', grade: 4, pin: '1357', whatsapp: '910000000002', status: 'waiting', created_at: '2026-12-02T09:00:00Z', student_ids: [] },
+  { ...person, user_id: 'new1', email: 'kavin.parent@example.com', child_name: 'Kavin', whatsapp: '910000000003', status: 'waiting', created_at: '2026-12-01T09:00:00Z', student_ids: [] },
+  { ...person, user_id: 'new2', email: 'sara.parent@example.com', child_name: 'Sara', whatsapp: '910000000002', status: 'waiting', created_at: '2026-12-02T09:00:00Z', student_ids: [] },
 ]
 
 const tasks: Task[] = [

@@ -3,6 +3,10 @@ import type { Class, Data, Student, Task, Teacher } from './types'
 export const classesOf = (data: Data, student: Student) => data.classes.filter((c) => c.student_ids.includes(student.id))
 export const classFor = (data: Data, task: Task) => data.classes.find((c) => c.id === task.class_id)
 export const byName = <T extends { name: string }>(list: T[]) => [...list].sort((a, b) => a.name.localeCompare(b.name))
+/** Children without a grade yet come first. */
+export const byGrade = (list: Student[]) =>
+  [...list].sort((a, b) => (a.grade ?? 0) - (b.grade ?? 0) || a.first_name.localeCompare(b.first_name))
+export const nameAndGrade = (s: Student) => (s.grade ? `${s.first_name}, grade ${s.grade}` : s.first_name)
 
 export const teacherName = (data: Data, t?: Teacher) => (!t ? '' : t.user_id === data.me ? 'You' : t.name)
 export const classLabel = (data: Data, c: Class) => {

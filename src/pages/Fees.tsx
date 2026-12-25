@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { FEE_DUE_DAY } from '../config'
 import { api } from '../lib/api'
+import { byGrade, nameAndGrade } from '../lib/classes'
 import { addDays, dayName } from '../lib/dates'
 import {
   billFor, billsFor, billStatus, dueDay, feeReminder, money, monthName, moveMonth, thisMonth, totalLeft, unpaid, type Bill,
@@ -17,7 +18,7 @@ export function Fees() {
   const [reminder, setReminder] = useState<{ student: Student; text: string; copied: boolean } | null>(null)
   const { busy, problem, save } = useSave()
 
-  const students = [...all].sort((a, b) => a.grade - b.grade || a.first_name.localeCompare(b.first_name))
+  const students = byGrade(all)
   const rateOf = (s: Student) => data.rates.find((r) => r.student_id === s.id)?.amount ?? 0
   const bills = data.fees.filter((f) => f.month === month).map((f) => billFor(data, f))
   const missing = students.filter((s) => rateOf(s) > 0 && !bills.some((b) => b.fee.student_id === s.id))
@@ -211,7 +212,7 @@ function Rates({ students, rateOf }: { students: Student[]; rateOf: (s: Student)
       <h2>Monthly fee for each student</h2>
       <div className="rates">
         {students.map((s) => (
-          <label key={s.id}>{s.avatar} {s.first_name}, grade {s.grade}
+          <label key={s.id}>{s.avatar} {nameAndGrade(s)}
             <input name={s.id} type="number" min="0" step="0.01" required defaultValue={rateOf(s)} />
           </label>
         ))}

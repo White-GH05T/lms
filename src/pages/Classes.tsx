@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { byName, teacherName } from '../lib/classes'
+import { byGrade, byName, nameAndGrade, teacherName } from '../lib/classes'
 import { useStore } from '../lib/store'
 import type { Class, Teacher } from '../lib/types'
 import { useSave } from '../lib/useSave'
@@ -52,7 +52,7 @@ export function Classes() {
 function ClassForm({ start, onClose }: { start: Class; onClose: () => void }) {
   const { data } = useStore()
   const { busy, problem, save } = useSave()
-  const students = [...data.students].sort((a, b) => a.grade - b.grade || a.first_name.localeCompare(b.first_name))
+  const students = byGrade(data.students)
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -79,7 +79,7 @@ function ClassForm({ start, onClose }: { start: Class; onClose: () => void }) {
         <div className="rates">
           {students.map((s) => (
             <label key={s.id} className="radio">
-              <input type="checkbox" name="student" value={s.id} defaultChecked={start.student_ids.includes(s.id)} /> {s.avatar} {s.first_name}, grade {s.grade}
+              <input type="checkbox" name="student" value={s.id} defaultChecked={start.student_ids.includes(s.id)} /> {s.avatar} {nameAndGrade(s)}
             </label>
           ))}
         </div>

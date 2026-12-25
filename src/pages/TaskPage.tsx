@@ -6,7 +6,6 @@ import { shrinkPhoto } from '../lib/photo'
 import { resultFor, starsFor } from '../lib/progress'
 import { useStore } from '../lib/store'
 import { subjectClass, type HandIn, type Question, type Student, type Task } from '../lib/types'
-import { isOpen } from './Picker'
 
 type Finish = (work: Pick<HandIn, 'score' | 'total' | 'photo'>) => Promise<void>
 interface PartProps { task: Task; student: Student; finish: Finish }
@@ -17,7 +16,7 @@ export function TaskPage() {
   const [stamp, setStamp] = useState<{ stars: number; message: string } | null>(null)
   const student = data.students.find((s) => s.id === studentId)
   const task = data.tasks.find((t) => t.id === taskId)
-  if (!student || !isOpen(student.id)) return <Navigate to="/student" replace />
+  if (!student) return <Navigate to="/student" replace />
   if (!task) return <Navigate to={`/student/${student.id}`} replace />
 
   const finish: Finish = async (work) => {

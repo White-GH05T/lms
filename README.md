@@ -1,6 +1,6 @@
 # Tuition LMS
 
-A web app for a small tuition class: students do lessons, quizzes and homework, parents see progress, and the teacher sets and checks work.
+A web app for a small tuition class: students join online classes and do lessons, quizzes and homework, parents see progress, and the teacher sets and checks work.
 
 ## Try the demo
 
@@ -9,16 +9,16 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5180. The demo uses made-up children and saves changes only in your browser. Every child's secret number is 1234.
+Open http://localhost:5180. The demo uses made-up children and saves changes only in your browser. To try registering, open **Register** in one tab, then approve the account as the owner in a second tab. The first tab opens by itself within 15 seconds.
 
-To use your own name, change `src/config.ts` and the `<title>` in `index.html`.
+To use your own name, change `src/config.ts` and the `<title>` in `index.html`. Also put the number that should receive new parents' WhatsApp messages in `ADMIN_WHATSAPP` in `src/config.ts`. It becomes visible to anyone who registers.
 
 ## Connect Supabase
 
 The demo is replaced by real sign-ins as soon as both keys below are set.
 
 1. Create a project at supabase.com. Pick the region nearest your students.
-2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments), `supabase/teachers.sql` (classes, and a separate view for each teacher), `supabase/contacts.sql` (parents' WhatsApp numbers), `supabase/meet_links.sql` (online classes) and `supabase/registration.sql` (accounts that wait for approval), in that order.
+2. In **SQL Editor**, paste all of `supabase/schema.sql` and run it once. It creates the tables, the private photo storage and the access rules. Then do the same with `supabase/fees.sql` (fees and payments), `supabase/teachers.sql` (classes, and a separate view for each teacher), `supabase/contacts.sql` (parents' WhatsApp numbers), `supabase/meet_links.sql` (online classes), `supabase/registration.sql` (accounts that wait for approval) and `supabase/child_details.sql` (short registration, and details parents can add), in that order.
 3. Only after step 2: in the **Authentication** settings, turn on new user sign-ups and turn off email confirmation. Supabase's free email service does not send to the public, so confirmation emails would not arrive. New accounts see nothing until an owner approves them.
 4. In **Authentication > Users**, add yourself with an email and password, and mark the email as confirmed. Copy your user ID.
 5. In **SQL Editor**, make yourself the owner:
@@ -26,11 +26,18 @@ The demo is replaced by real sign-ins as soon as both keys below are set.
 6. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable (anon) key. Never use the secret or service_role key here.
 7. Restart `npm run dev` and sign in.
 
-For each teacher: they register on the sign-in page, and you approve them as a teacher on **Accounts**. Then give them a class on **Classes and teachers**. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can approve accounts and add classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
+For each teacher: they choose **I am a teacher** on the register page, and you approve them as a teacher on **Accounts**. Then give them a class on **Classes and teachers**. They see only the students and work in their own classes, and can delete their own tasks. They don't see fees, parent emails or WhatsApp numbers. Only an owner can approve accounts and add classes and students. To make a teacher an owner too, run `update teachers set is_owner = true where user_id = 'their-user-id';` in **SQL Editor**.
 
-For each family: the parent registers on the sign-in page. On **Accounts**, approve them and choose their child, or add the child as a new student. Emails are not checked by anyone, so make sure you know who it is first. You can also add a child on **Students** with the parent's email before they register; the child is then already ticked when you approve.
+For each family:
 
-For online classes: create a Google Meet link for each class and save it under **Online classes** on the **Overview** page. Students in that class then see a **Join class** button. If a link gets out, make a new one and replace it.
+1. Put the QR code and link from **Accounts > Invite parents** in your ad. Open that page on your real website, because the code opens the site it was made on.
+2. The parent types the child's name, a WhatsApp number, an email and a password. WhatsApp then opens with a message to you, and they press Send.
+3. On **Accounts**, check that the message came from the number shown, tick the child's classes and approve. WhatsApp opens with a message to the parent, and you press Send.
+4. The parent's page opens by itself. They can add the grade, school, tuition time and whether they accept online classes, or skip it. You see the answers on **Students**.
+
+Emails are not checked by anyone, so make sure you know who it is before you approve. You can also add a child on **Students** with the parent's email before they register; the child is then already ticked when you approve. For brothers and sisters, approve the parent, then add the other children and tick them under **Change** on **Accounts**.
+
+For online classes: create a Google Meet link for each class and save it under **Online classes** on the **Overview** page. Students in that class then see a **Join class** button within about 15 seconds, without refreshing. To teach from a PDF, share your screen in Google Meet. If a link gets out, make a new one and replace it.
 
 ## Ready-made course
 
@@ -51,7 +58,10 @@ Run `npm run build` with `.env.local` filled in, then upload everything inside `
 
 ## Good to know
 
-- The secret number only stops brothers and sisters opening each other's work. The parent's sign-in protects the data.
+- The parent's sign-in protects the data. Brothers and sisters who share it can open each other's work.
+- WhatsApp messages are typed for you, but someone always has to press Send.
+- A waiting account, and a child whose class has no Google Meet link yet, make one small check every 15 seconds while the page is on screen.
+- Supabase pauses a free project after a week without activity. Open it in the Supabase dashboard to start it again.
 - Fees are records only: the app takes no payments. The currency, due day and phone country code are in `src/config.ts`.
 - Quiz answers are checked in the browser, so use quizzes for practice and not for exams.
 

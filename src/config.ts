@@ -3,6 +3,9 @@ export const LOGO_LETTERS = 'ARN'
 export const LOGO_WORD = 'Classes'
 export const TUITION_NAME = `${LOGO_LETTERS} ${LOGO_WORD}`
 
+/** New parents send their "please activate my account" message here. For example '98765 43210'. */
+export const ADMIN_WHATSAPP = ''
+
 /** Fees are shown in this currency. For example 'LKR' with 'en-LK', or 'USD' with 'en-US'. */
 export const CURRENCY = 'INR'
 export const CURRENCY_LOCALE = 'en-IN'
