@@ -11,7 +11,7 @@ npm run dev
 
 Open http://localhost:5180. The demo uses made-up children and saves changes only in your browser. To try registering, open **Register** in one tab, then approve the account as the owner in a second tab. The first tab opens by itself within 15 seconds.
 
-To use your own name, change `src/config.ts` and the `<title>` in `index.html`. Also put the number that should receive new parents' WhatsApp messages in `ADMIN_WHATSAPP` in `src/config.ts`. It becomes visible to anyone who registers.
+To use your own name, change `src/config.ts` and the `<title>` in `index.html`. Also put the number that should receive new parents' WhatsApp messages in `ADMIN_WHATSAPP` in `src/config.ts`. It becomes visible to anyone who registers. The number for questions on the home page is `CONTACT_WHATSAPP`, and the text and subjects there are in `src/pages/Welcome.tsx`.
 
 ## Connect Supabase
 

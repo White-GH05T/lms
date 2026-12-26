@@ -130,6 +130,33 @@ a.book:hover, button.book:hover { transform: rotate(-1deg) translateY(-3px); }
 @keyframes fly { 0% { transform: scale(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--turn)); opacity: 0; } }
 @keyframes press { from { transform: rotate(8deg) scale(2); opacity: 0; } }
 
+/* The first page: what we teach, as a pile of books */
+.arabic { --cover: #0b7285; }
+.page.welcome { max-width: 1120px; gap: 28px 56px; padding-bottom: 64px; }
+.welcome header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+.welcome .logo { font-size: clamp(1.4rem, 1rem + 2vw, 2.2rem); }
+.pitch { display: grid; gap: 14px; align-content: center; justify-items: start; }
+.welcome :is(h1, h2) { text-transform: uppercase; }
+.welcome h1 { font-size: clamp(2.2rem, 1.3rem + 3.6vw, 3.9rem); line-height: 1.1; }
+.pitch .lead { font-size: 1.3rem; }
+.pitch .button { min-height: 60px; margin-top: 8px; padding-inline: 30px; font-size: 1.3rem; }
+.pitch p a { font-weight: 700; white-space: nowrap; }
+.pile { display: grid; }
+.pile li {
+  display: flex; align-items: center; gap: .6em; width: 82%; min-height: 62px; padding: 6px 48px; border-radius: 8px; color: #fff; font-size: 1.5rem; font-weight: 700; line-height: 1.3;
+  background: linear-gradient(90deg, transparent 24px, rgb(255 255 255 / .4) 24px 32px, transparent 32px calc(100% - 32px), rgb(255 255 255 / .4) calc(100% - 32px) calc(100% - 24px), transparent 0), var(--cover);
+}
+.pile li:nth-child(1) { width: 76%; margin-left: 9%; transform: rotate(-.8deg); }
+.pile li:nth-child(2) { margin-left: 3%; transform: rotate(.5deg); }
+.pile li:nth-child(3) { margin-left: 11%; transform: rotate(-.4deg); }
+.pile li:nth-child(4) { width: 88%; margin-left: 4%; transform: rotate(.4deg); }
+.pile li:nth-child(5) { width: 91%; margin-left: 7%; transform: rotate(-.3deg); }
+.pile li:nth-child(6) { width: 100%; }
+@media (min-width: 860px) {
+  .page.welcome { grid-template-columns: 1.1fr 1fr; padding-top: 36px; }
+  .welcome header { grid-column: 1 / -1; margin-bottom: 4vh; }
+}
+
 /* Home and child picker */
 .home { justify-items: center; text-align: center; padding-top: 7vh; }
 .doors { width: 100%; }

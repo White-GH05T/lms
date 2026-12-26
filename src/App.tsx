@@ -23,12 +23,13 @@ export function App() {
     <>
       {isDemo && (
         <p className="demo-bar">
-          Demo with made-up children. {pathname !== '/' && <Link to="/">Change screen</Link>}{' '}
+          Demo with made-up children. {pathname !== '/sign-in' && <Link to="/sign-in">Change screen</Link>}{' '}
           <button className="link" onClick={() => { resetDemo(); location.assign('/') }}>Start demo again</button>
         </p>
       )}
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/sign-in" element={<Home signIn />} />
         <Route path="/register" element={<Register />} />
         <Route path="/student" element={<Only role={['family']}><Picker /></Only>} />
         <Route path="/student/:studentId" element={<Only role={['family']}><Today /></Only>} />

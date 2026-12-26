@@ -58,7 +58,7 @@ export function Register() {
         <div className="sheet form" role="status">
           <h2>Check your email</h2>
           <p>We sent you a link. Open it, then come back and sign in.</p>
-          <Link className="button" to="/">Go to sign in</Link>
+          <Link className="button" to="/sign-in">Go to sign in</Link>
         </div>
       </main>
     )
@@ -79,7 +79,7 @@ export function Register() {
         {problem && <p className="problem" role="alert">{problem}</p>}
         <button className="button" disabled={busy}>{busy ? 'Sending…' : 'Register'}</button>
       </form>
-      <p>Have an account? <Link to="/">Sign in</Link></p>
+      <p>Have an account? <Link to="/sign-in">Sign in</Link></p>
       <p>
         <button className="link" onClick={() => { setProblem(''); setWants(wants === 'family' ? 'teacher' : 'family') }}>
           {wants === 'family' ? 'I am a teacher' : 'I am a parent'}

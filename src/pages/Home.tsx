@@ -7,8 +7,10 @@ import { useStore } from '../lib/store'
 import type { Role } from '../lib/types'
 import { useCheck } from '../lib/useCheck'
 import { askToApprove } from '../lib/whatsapp'
+import { Welcome } from './Welcome'
 
-export function Home() {
+/** The home page and the sign in page. People who are signed in go straight to their own pages from both. */
+export function Home({ signIn }: { signIn?: boolean }) {
   const { role, refresh } = useStore()
   const navigate = useNavigate()
 
@@ -21,8 +23,9 @@ export function Home() {
   }
 
   if (role === 'waiting' || role === 'stopped') return <NotOpen />
-  if (!isDemo && !role) return <SignIn />
-  if (!isDemo) return <Navigate to={role === 'family' ? '/student' : '/teacher'} replace />
+  if (role && !isDemo) return <Navigate to={role === 'family' ? '/student' : '/teacher'} replace />
+  if (!signIn) return <Welcome />
+  if (!isDemo) return <SignIn />
 
   return (
     <main className="page home sunny">
