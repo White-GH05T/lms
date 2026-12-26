@@ -81,17 +81,18 @@ export function ReadAloud({ text }: { text: string }) {
     speechSynthesis.addEventListener('voiceschanged', update)
     return () => speechSynthesis.removeEventListener('voiceschanged', update)
   }, [])
-  const tamil = /[\u0b80-\u0bff]/.test(text)
-  const voice = voices.find((v) => v.lang.toLowerCase().startsWith('ta'))
-  // Without a Tamil voice on the device, the button would stay silent.
-  if (!('speechSynthesis' in window) || (tamil && !voice)) return null
+  const lang = /[\u0b80-\u0bff]/.test(text) ? 'ta-IN' : /[\u0600-\u06ff]/.test(text) ? 'ar-SA' : 'en-GB'
+  const english = lang === 'en-GB'
+  const voice = voices.find((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2)))
+  // Without a Tamil or Arabic voice on the device, the button would stay silent.
+  if (!('speechSynthesis' in window) || (!english && !voice)) return null
 
   function toggle() {
     speechSynthesis.cancel()
     if (speaking) return setSpeaking(false)
     const speech = new SpeechSynthesisUtterance(text.replace(/_{2,}/g, ' blank '))
-    speech.lang = tamil ? 'ta-IN' : 'en-GB'
-    if (tamil && voice) speech.voice = voice
+    speech.lang = lang
+    if (!english && voice) speech.voice = voice
     speech.rate = 0.85
     speech.onend = speech.onerror = () => setSpeaking(false)
     speechSynthesis.speak(speech)

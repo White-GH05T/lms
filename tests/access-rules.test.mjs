@@ -75,6 +75,7 @@ before(async () => {
   `)
   await run('registration.sql')
   await run('child_details.sql')
+  await run('arabic.sql')
 })
 
 // Runs one statement as a signed-in user, then undoes it unless keep is set.
@@ -267,7 +268,7 @@ test('a teacher sets and marks work for their own classes only', async () => {
 test('work can be set for every subject the app offers, and no others', async () => {
   const types = await readFile(new URL('../src/lib/types.ts', import.meta.url), 'utf8')
   const subjects = [...types.match(/SUBJECTS = \[(.*?)\]/)[1].matchAll(/'(.*?)'/g)].map((m) => m[1])
-  assert.ok(subjects.includes('Tamil') && subjects.includes('Social Science'))
+  assert.ok(subjects.includes('Tamil') && subjects.includes('Arabic') && subjects.includes('Social Science'))
   const add = (subject) => `insert into tasks (kind, class_id, subject, topic, title, due_on, content) values ('quiz', '${ENGLISH}', '${subject}', 't', 't', current_date, '{}')`
   for (const s of subjects) await as(PRIYA, add(s))
   await assert.rejects(as(PRIYA, add('Cooking')), /check/)

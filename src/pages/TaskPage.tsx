@@ -77,7 +77,7 @@ function Lesson({ task, finish }: PartProps) {
         />
       )}
       <p className="count">Page {at + 1} of {steps.length}<Steps at={at} total={steps.length} /></p>
-      <p className="big-text" aria-live="polite">{steps[at]}</p>
+      <p className="big-text" dir="auto" aria-live="polite">{steps[at]}</p>
       <ReadAloud text={steps[at] ?? ''} />
       {state === 'failed' && <p className="problem" role="alert">{NOT_SENT}</p>}
       <div className="turn">
@@ -128,20 +128,20 @@ function Quiz({ task, student, finish }: PartProps) {
   return (
     <>
       <p className="count">Question {at + 1} of {questions.length}<Steps at={at} total={questions.length} /></p>
-      <h2 className="big-text">{q.prompt}</h2>
+      <h2 className="big-text" dir="auto">{q.prompt}</h2>
       <ReadAloud text={[q.prompt, ...(q.options ?? [])].join('. ')} />
       {q.options ? (
         <div className="options">
           {q.options.map((o) => {
             const mark = !answered ? '' : isRight(q, o) ? ' right' : o === answer ? ' wrong' : ' faded'
-            return <button key={o} className={`option${mark}`} disabled={answered} onClick={() => choose(o)}>{o}</button>
+            return <button key={o} dir="auto" className={`option${mark}`} disabled={answered} onClick={() => choose(o)}>{o}</button>
           })}
         </div>
       ) : (
         <form className="typed" onSubmit={(e: FormEvent) => { e.preventDefault(); if (typed.trim()) choose(typed) }}>
           <label>My answer
             <input
-              value={answered ? answer : typed} readOnly={answered} autoComplete="off" autoCapitalize="none"
+              dir="auto" value={answered ? answer : typed} readOnly={answered} autoComplete="off" autoCapitalize="none"
               inputMode={/^\d+$/.test(q.answer) ? 'numeric' : 'text'} onChange={(e) => setTyped(e.target.value)}
             />
           </label>
@@ -151,7 +151,7 @@ function Quiz({ task, student, finish }: PartProps) {
       <div aria-live="polite">
         {answered && (
           <p className={right ? 'reply yes' : 'reply'}>
-            <strong>{right ? 'Yes, that’s right!' : `Good try. The answer is ${q.answer}${/[.?!]$/.test(q.answer) ? '' : '.'}`}</strong> {q.why}
+            <strong>{right ? 'Yes, that’s right!' : `Good try. The answer is \u2068${q.answer}\u2069${/[.?!]$/.test(q.answer) ? '' : '.'}`}</strong> <bdi>{q.why}</bdi>
           </p>
         )}
       </div>
@@ -197,7 +197,7 @@ function Homework({ task, student, finish }: PartProps) {
   return (
     <>
       {before?.status === 'redo' && <p className="note"><strong>A note from your teacher</strong>{before.feedback}</p>}
-      <p className="big-text">{task.content.instructions}</p>
+      <p className="big-text" dir="auto">{task.content.instructions}</p>
       <ReadAloud text={task.content.instructions ?? ''} />
       {photo && <img className="photo" src={photo.url} alt="Your homework photo" />}
       {problem && <p className="problem" role="alert">{problem}</p>}

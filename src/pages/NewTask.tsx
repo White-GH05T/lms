@@ -17,7 +17,7 @@ function youTubeId(link: string) {
 
 function toQuestion(d: Draft): Question {
   const answer = d.answer.trim()
-  const others = d.others.split(',').map((x) => x.trim()).filter((x) => x && x !== answer)
+  const others = d.others.split(/[,،]/).map((x) => x.trim()).filter((x) => x && x !== answer)
   const options = [...new Set([answer, ...others])]
   for (let i = options.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -82,7 +82,7 @@ export function NewTask() {
         ))}
       </fieldset>
       <div className="fields">
-        <label>Title<input name="title" required maxLength={80} /></label>
+        <label>Title<input dir="auto" name="title" required maxLength={80} /></label>
         <label>Topic<input name="topic" required list="topics" maxLength={40} /></label>
         <datalist id="topics">{topics.map((t) => <option key={t}>{t}</option>)}</datalist>
         <label>Subject<select name="subject">{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -92,22 +92,22 @@ export function NewTask() {
 
       {kind === 'lesson' && (
         <>
-          <label>Lesson text<textarea name="steps" rows={9} required placeholder={'Keep each page to one or two short sentences.\n\nLeave an empty line to start a new page.'} /></label>
+          <label>Lesson text<textarea dir="auto" name="steps" rows={9} required placeholder={'Keep each page to one or two short sentences.\n\nLeave an empty line to start a new page.'} /></label>
           <label>YouTube link, if there is a video<input name="video" type="url" /></label>
         </>
       )}
-      {kind === 'homework' && <label>What should the child do?<textarea name="instructions" rows={5} required /></label>}
+      {kind === 'homework' && <label>What should the child do?<textarea dir="auto" name="instructions" rows={5} required /></label>}
       {kind === 'quiz' && (
         <>
           {questions.map((q, i) => (
             <fieldset key={i} className="sheet question">
               <legend>Question {i + 1}</legend>
-              <label>Question<input required value={q.prompt} onChange={(e) => edit(i, { prompt: e.target.value })} /></label>
+              <label>Question<input dir="auto" required value={q.prompt} onChange={(e) => edit(i, { prompt: e.target.value })} /></label>
               <div className="fields">
-                <label>Right answer<input required pattern=".*\S.*" value={q.answer} onChange={(e) => edit(i, { answer: e.target.value })} /></label>
-                <label>Wrong answers, separated by commas<input value={q.others} onChange={(e) => edit(i, { others: e.target.value })} /></label>
+                <label>Right answer<input dir="auto" required pattern=".*\S.*" value={q.answer} onChange={(e) => edit(i, { answer: e.target.value })} /></label>
+                <label>Wrong answers, separated by commas<input dir="auto" value={q.others} onChange={(e) => edit(i, { others: e.target.value })} /></label>
               </div>
-              <label>Explanation shown afterwards<input value={q.why} onChange={(e) => edit(i, { why: e.target.value })} /></label>
+              <label>Explanation shown afterwards<input dir="auto" value={q.why} onChange={(e) => edit(i, { why: e.target.value })} /></label>
               {questions.length > 1 && <button type="button" className="link" onClick={() => setQuestions(questions.filter((_, j) => j !== i))}>Remove question {i + 1}</button>}
             </fieldset>
           ))}

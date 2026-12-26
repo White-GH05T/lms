@@ -12,6 +12,7 @@
   --english: #d81b58;
   --science: #0d7f4d;
   --tamil: #b84a00;
+  --arabic: #0b7285;
   --social: #8327a8;
   --cover: var(--maths);
   font-family: Andika, 'Nirmala UI', 'Noto Sans Tamil', 'Tamil Sangam MN', sans-serif;
@@ -35,6 +36,7 @@ button:disabled { cursor: default; }
 .english { --cover: var(--english); --tint: #ffe3ec; --doodle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20fill='none'%20stroke='%23fff'%20stroke-opacity='.34'%20stroke-width='4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2032%2020%2010l10%2022M14%2025h12M60%2010v22M60%2024a6%206%200%201%201%200%204M30%2064a9%209%200%201%200%200%2014M60%2076c6-14%2010-14%208-4s4%208%2012-6'/%3E%3C/svg%3E"); }
 .science { --cover: var(--science); --tint: #dcf6e8; --doodle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20fill='none'%20stroke='%23fff'%20stroke-opacity='.34'%20stroke-width='4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2032C10%2016%2020%2010%2032%2010c0%2014-6%2022-20%2022zM12%2032%2024%2018M70%2014a8%208%200%201%200%20.1%200M62%2066l4%2016h10l4-16M60%2066h22M24%2060c-8%209-8%2018%200%2018s8-9%200-18z'/%3E%3C/svg%3E"); }
 .tamil { --cover: var(--tamil); --tint: #ffe9d6; --doodle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20fill='%23fff'%20fill-opacity='.4'%20font-family='Nirmala%20UI%2CNoto%20Sans%20Tamil%2CTamil%20Sangam%20MN%2Csans-serif'%20font-size='28'%20font-weight='700'%3E%3Ctext%20x='8'%20y='34'%3E%E0%AE%85%3C/text%3E%3Ctext%20x='58'%20y='34'%3E%E0%AE%87%3C/text%3E%3Ctext%20x='8'%20y='82'%3E%E0%AE%95%3C/text%3E%3Ctext%20x='58'%20y='82'%3E%E0%AE%AE%3C/text%3E%3C/svg%3E"); }
+.arabic { --cover: var(--arabic); --tint: #d9f1f5; --doodle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20fill='%23fff'%20fill-opacity='.4'%20font-family='sans-serif'%20font-size='28'%20font-weight='700'%3E%3Ctext%20x='8'%20y='34'%3E%D8%A3%3C/text%3E%3Ctext%20x='58'%20y='34'%3E%D8%A8%3C/text%3E%3Ctext%20x='8'%20y='82'%3E%D8%AC%3C/text%3E%3Ctext%20x='58'%20y='82'%3E%D8%AF%3C/text%3E%3C/svg%3E"); }
 .social-science { --cover: var(--social); --tint: #f4e3fb; --doodle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20fill='none'%20stroke='%23fff'%20stroke-opacity='.34'%20stroke-width='4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='22'%20cy='22'%20r='13'/%3E%3Cpath%20d='M9%2022h26M22%209c-7%208-7%2018%200%2026M22%209c7%208%207%2018%200%2026M70%2035c-7-9-10-12-10-17a10%2010%200%200%201%2020%200c0%205-3%208-10%2017zM70%2018v.1M12%2088V58h20l-5%207%205%207H12M58%2072l13-11%2013%2011M62%2070v16h18V70'/%3E%3C/svg%3E"); }
 
 /* Each part of the app has its own background colour */
@@ -44,6 +46,7 @@ body:has(.open-book.maths) { background: #a9c8ff; }
 body:has(.open-book.english) { background: #ffb9cf; }
 body:has(.open-book.science) { background: #a5e6c6; }
 body:has(.open-book.tamil) { background: #ffc99b; }
+body:has(.open-book.arabic) { background: #a3dbe5; }
 body:has(.open-book.social-science) { background: #e2bdf2; }
 
 /* The name as alphabet blocks */
@@ -131,7 +134,6 @@ a.book:hover, button.book:hover { transform: rotate(-1deg) translateY(-3px); }
 @keyframes press { from { transform: rotate(8deg) scale(2); opacity: 0; } }
 
 /* The first page: what we teach, as a pile of books */
-.arabic { --cover: #0b7285; }
 .page.welcome { max-width: 1120px; gap: 28px 56px; padding-bottom: 64px; }
 .welcome header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
 .welcome .logo { font-size: clamp(1.4rem, 1rem + 2vw, 2.2rem); }
@@ -176,7 +178,7 @@ a.book:hover, button.book:hover { transform: rotate(-1deg) translateY(-3px); }
 .star-count { margin-left: auto; padding: 8px 18px; border-radius: 99px; background: var(--sun); color: var(--ink); font-size: 1.4rem; font-weight: 700; }
 .star-count span { color: var(--english); }
 
-/* An open book: squares for maths, lines for English, Tamil and social science, dots for science */
+/* An open book: squares for maths, lines for languages and social science, dots for science */
 .open-book { --cell: 28px; max-width: 800px; margin: 0 auto; padding: 0 0 48px; }
 .book-top { background: var(--doodle) 0 0, var(--cover); color: #fff; padding: 18px 28px 22px; }
 .book-top a, .book-top h1 { display: table; padding: 0 10px; margin-left: -10px; background: var(--cover); border-radius: 6px; }
@@ -185,9 +187,10 @@ a.book:hover, button.book:hover { transform: rotate(-1deg) translateY(-3px); }
   padding: 28px 28px 40px 72px; background-color: var(--paper); border-left: 10px solid var(--cover);
 }
 .maths .leaf { background-image: linear-gradient(#dfeaf4 1px, transparent 1px), linear-gradient(90deg, #dfeaf4 1px, transparent 1px); background-size: var(--cell) var(--cell); }
-:is(.english, .tamil, .social-science) .leaf { background-image: linear-gradient(90deg, transparent 47px, #eeb4bd 47px 49px, transparent 49px), repeating-linear-gradient(transparent 0 35px, #dfeaf4 35px 36px); }
+:is(.english, .tamil, .arabic, .social-science) .leaf { background-image: linear-gradient(90deg, transparent 47px, #eeb4bd 47px 49px, transparent 49px), repeating-linear-gradient(transparent 0 35px, #dfeaf4 35px 36px); }
 .science .leaf { background-image: radial-gradient(#c5d8e8 1.5px, transparent 1.5px); background-size: var(--cell) var(--cell); }
 .leaf > * { max-width: 100%; }
+.leaf > .big-text:dir(rtl) { justify-self: end; }
 .count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; width: 100%; color: var(--ink-soft); }
 .steps { display: flex; flex: 1; gap: 6px; min-width: 120px; }
 .steps span { flex: 1; height: 12px; border-radius: 6px; background: var(--tint); }
@@ -316,7 +319,7 @@ tbody th.title { min-width: 15rem; }
 
 @media (max-width: 560px) {
   .leaf { padding: 22px 18px 32px 22px; }
-  :is(.english, .tamil, .social-science) .leaf { background-image: repeating-linear-gradient(transparent 0 35px, #dfeaf4 35px 36px); }
+  :is(.english, .tamil, .arabic, .social-science) .leaf { background-image: repeating-linear-gradient(transparent 0 35px, #dfeaf4 35px 36px); }
   .book-top { padding-inline: 20px; }
   .book { min-height: 150px; }
   .student-top { gap: 12px; padding: 14px 16px; }
